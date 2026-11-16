@@ -1,0 +1,2 @@
+# DayTraderIdeas
+making all ideas
