@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8fc">
+  <title>Day Trader Skill | Demo Output</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f8fc;
+      --panel: #ffffff;
+      --panel-soft: #f1f5f9;
+      --line: #e2e8f0;
+      --text: #172033;
+      --muted: #667085;
+      --green: #16803c;
+      --green-dark: #eff6ff;
+      --blue: #2563eb;
+      --amber: #a16207;
+      --red: #dc2626;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      --sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 68% -10%, rgba(37, 99, 235, .08), transparent 38rem),
+        var(--bg);
+      color: var(--text);
+      font: 15px/1.6 var(--sans);
+    }
+
+    a { color: inherit; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    aside {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      padding: 28px 18px;
+      border-right: 1px solid var(--line);
+      background: rgba(255, 255, 255, .96);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      margin: 0 0 34px 4px;
+      font-size: 13px;
+      font-weight: 750;
+      letter-spacing: .02em;
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      place-items: center;
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      background: var(--green-dark);
+      color: var(--blue);
+      font-size: 18px;
+    }
+
+    .nav-label, .eyebrow {
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 750;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    .nav-label { margin: 0 10px 10px; }
+
+    nav { display: grid; gap: 4px; }
+
+    nav a {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 9px 10px;
+      border-radius: 8px;
+      color: #475467;
+      font-size: 13px;
+      text-decoration: none;
+    }
+
+    nav a:hover, nav a:focus-visible {
+      outline: none;
+      background: var(--panel);
+      color: var(--text);
+    }
+
+    .nav-number {
+      display: grid;
+      width: 22px;
+      height: 22px;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      color: var(--blue);
+      font: 11px var(--mono);
+    }
+
+    .aside-note {
+      position: absolute;
+      right: 18px;
+      bottom: 24px;
+      left: 18px;
+      padding: 13px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--panel);
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .aside-note strong { color: var(--amber); }
+
+    main {
+      width: min(1120px, 100%);
+      margin: 0 auto;
+      padding: 46px clamp(22px, 5vw, 64px) 72px;
+    }
+
+    .topline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 9px;
+      border: 1px solid #bfdbfe;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: var(--blue);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .dashboard-link {
+      margin-left: 9px;
+      padding: 8px 11px;
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      background: var(--green-dark);
+      color: var(--blue);
+      font-size: 11px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .dashboard-link:hover { border-color: var(--blue); }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .local-label { color: var(--muted); font-size: 11px; }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(32px, 5vw, 52px);
+      letter-spacing: -.045em;
+      line-height: 1.08;
+    }
+
+    .lead {
+      max-width: 720px;
+      margin: 16px 0 25px;
+      color: #475467;
+      font-size: 15px;
+    }
+
+    .alert {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      margin: 24px 0 28px;
+      padding: 14px 16px;
+      border: 1px solid #f3d9a1;
+      border-radius: 10px;
+      background: #fffbeb;
+      color: #684f16;
+      font-size: 12px;
+    }
+
+    .alert strong { color: var(--amber); }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin: 24px 0 38px;
+    }
+
+    .stat {
+      min-width: 0;
+      padding: 15px 16px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: linear-gradient(145deg, var(--panel-soft), var(--panel));
+    }
+
+    .stat-label { color: var(--muted); font-size: 11px; }
+    .stat-value { margin-top: 5px; font-size: 21px; font-weight: 720; letter-spacing: -.03em; }
+    .stat-sub { color: var(--muted); font-size: 10px; }
+    .positive { color: var(--green); }
+
+    .section-heading {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 16px;
+      margin: 38px 0 14px;
+    }
+
+    h2 { margin: 0; font-size: 21px; letter-spacing: -.025em; }
+    .section-heading p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+
+    .step {
+      scroll-margin-top: 20px;
+      margin: 12px 0;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, .82);
+    }
+
+    .step summary {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      padding: 15px 17px;
+      cursor: pointer;
+      list-style: none;
+    }
+
+    .step summary::-webkit-details-marker { display: none; }
+
+    .step summary::after {
+      content: "+";
+      margin-left: auto;
+      color: var(--muted);
+      font: 20px var(--mono);
+    }
+
+    .step[open] summary::after { content: "\2212"; }
+    .step summary:hover { background: #f8fafc; }
+
+    .step-num {
+      display: grid;
+      flex: 0 0 auto;
+      width: 29px;
+      height: 29px;
+      place-items: center;
+      border-radius: 9px;
+      background: #eff6ff;
+      color: var(--blue);
+      font: 12px var(--mono);
+    }
+
+    .step-title { font-size: 14px; font-weight: 700; }
+    .step-caption { display: block; color: var(--muted); font-size: 11px; font-weight: 400; }
+    .step-tag {
+      margin-left: auto;
+      padding: 3px 8px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: #475467;
+      font-size: 10px;
+    }
+
+    .step summary .step-tag + ::after { margin-left: 0; }
+
+    .step-body { padding: 0 17px 18px; }
+
+    .command-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 0 0 11px;
+    }
+
+    .command-label { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+
+    code, pre { font-family: var(--mono); }
+
+    .command {
+      overflow-x: auto;
+      margin: 0 0 14px;
+      padding: 11px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #f1f5f9;
+      color: #1e3a8a;
+      font-size: 11px;
+      line-height: 1.65;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .copy {
+      flex: 0 0 auto;
+      padding: 5px 9px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--panel-soft);
+      color: var(--muted);
+      cursor: pointer;
+      font: 11px var(--sans);
+    }
+
+    .copy:hover { border-color: var(--blue); color: var(--blue); }
+
+    .terminal {
+      overflow: auto;
+      max-height: 440px;
+      margin: 0;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: #f8fafc;
+      color: #334155;
+      font-size: 11px;
+      line-height: 1.65;
+      tab-size: 2;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .step-description {
+      margin: 0 0 13px;
+      color: #475467;
+      font-size: 12px;
+    }
+
+    .notice-inline {
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .test-card, .howto {
+      margin-top: 16px;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--panel);
+    }
+
+    .test-result {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 10px 0;
+      color: var(--green);
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .test-card p, .howto p { margin: 5px 0; color: var(--muted); font-size: 12px; }
+
+    .howto ol { margin: 12px 0 0; padding-left: 20px; color: #334155; font-size: 12px; }
+    .howto li { margin: 7px 0; }
+
+    .footnote {
+      margin-top: 28px;
+      padding-top: 17px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    @media (max-width: 850px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { position: static; height: auto; padding: 15px 18px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .brand { margin: 0; }
+      .nav-label, .aside-note { display: none; }
+      nav { display: flex; overflow-x: auto; margin-top: 14px; padding-bottom: 2px; }
+      nav a { flex: 0 0 auto; padding: 7px 9px; }
+      .nav-number { width: 20px; height: 20px; }
+      main { padding-top: 30px; }
+    }
+
+    @media (max-width: 560px) {
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .local-label { display: none; }
+      .step-tag { display: none; }
+      .section-heading { align-items: flex-start; flex-direction: column; }
+      main { padding-right: 16px; padding-left: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside aria-label="Demo navigation">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">↗</span> DAY TRADER SKILL</div>
+      <p class="nav-label">Sample workflow</p>
+      <nav>
+        <a href="#scan"><span class="nav-number">01</span> Scan</a>
+        <a href="#entry"><span class="nav-number">02</span> Entry</a>
+        <a href="#exit"><span class="nav-number">03</span> Exit plan</a>
+        <a href="#replay"><span class="nav-number">04</span> Replay</a>
+        <a href="#budget"><span class="nav-number">05</span> Position size</a>
+        <a href="#risk"><span class="nav-number">06</span> Risk check</a>
+        <a href="#broker"><span class="nav-number">07</span> Broker preview</a>
+      </nav>
+      <div class="aside-note"><strong>Offline example</strong><br>Historical fixture output only. No live orders or current recommendations.</div>
+    </aside>
+
+    <main>
+      <div class="topline">
+        <span class="badge"><span class="dot"></span> DEMO OUTPUT</span>
+        <span><span class="local-label">Static page · works offline · no account needed</span><a class="dashboard-link" href="usa.html">Open USA dashboard ↗</a> <a class="dashboard-link" href="india.html">Open India dashboard ↗</a></span>
+      </div>
+      <p class="eyebrow">The Day Trader skill / example trade</p>
+      <h1>From setup to<br>order preview.</h1>
+      <p class="lead">Explore the complete sample workflow using the project’s bundled TSLA market-data fixtures. Expand any step to see the exact command and the full output it printed.</p>
+
+      <div class="alert" role="note">
+        <span aria-hidden="true">⚠</span>
+        <div><strong>Historical demo, not live trading.</strong> This output is from October 19, 2026 fixture data. It does not update with market prices, is not financial advice, and did not place any order.</div>
+      </div>
+
+      <div class="stats" aria-label="Trade example summary">
+        <div class="stat"><div class="stat-label">SYMBOL</div><div class="stat-value">TSLA</div><div class="stat-sub">Opening-range breakout</div></div>
+        <div class="stat"><div class="stat-label">ENTRY TRIGGER</div><div class="stat-value">$364.18</div><div class="stat-sub">10:15 AM ET · Oct 19, 2026</div></div>
+        <div class="stat"><div class="stat-label">STOP / TARGET</div><div class="stat-value">$358.32 / $370.04</div><div class="stat-sub">1R plan · $5.86 risk per share</div></div>
+        <div class="stat"><div class="stat-label">PROPOSED SIZE</div><div class="stat-value positive">8 shares</div><div class="stat-sub">$46.88 max loss at stop price</div></div>
+      </div>
+
+      <div class="section-heading">
+        <div><h2>Trade workflow</h2><p>All outputs below were produced by this repo’s Python tools and offline fixtures.</p></div>
+      </div>
+
+      <details class="step" id="scan" open>
+        <summary><span class="step-num">01</span><span class="step-title">Scan for a setup<span class="step-caption">Find charts closing above the opening range.</span></span><span class="step-tag">1 candidate</span></summary>
+        <div class="step-body">
+          <p class="step-description">The scan found TSLA closing 0.55% above its 15-minute opening-range high. A match is a candidate, not a buy signal.</p>
+          <div class="command-row"><span class="command-label">Command</span><button class="copy" type="button" data-copy="python3 trader-scanner/scan.py orb --offline tests/fixtures/trader-scanner/wall5m-2026-10-19.json.gz --now &quot;2026-10-19 10:15&quot; --symbols TSLA --no-write">Copy</button></div>
+          <pre class="command"><code>python3 trader-scanner/scan.py orb --offline tests/fixtures/trader-scanner/wall5m-2026-10-19.json.gz --now "2026-10-19 10:15" --symbols TSLA --no-write</code></pre>
+          <pre class="terminal">Opening-range breakout scan, Mon 2026-10-19 10:15 AM ET: 15-minute range (9:30 to 9:45 AM), 5-minute bars, Yahoo.
+Fetched 1 of 1 charts; 1 usable; 1 candidates, 1 confirmed with real highs and lows.
+1 of 1 charts closed above their opening-range high by 10:15 AM:
+  10:15 AM  TSLA      $364.18  range 354.47 to 362.18  +0.55% over
+A scan is a list of charts that match a rule, not a list of stocks to buy. Next: pick one chart, then /trader-news TICKER and /trader-entry TICKER.</pre>
+        </div>
+      </details>
+
+      <details class="step" id="entry" open>
+        <summary><span class="step-num">02</span><span class="step-title">Check the entry<span class="step-caption">Confirm a completed bar closed above the range.</span></span><span class="step-tag">Triggered</span></summary>
+        <div class="step-body">
+          <p class="step-description">A wick is not enough: the entry tool requires the completed 10:10 bar to close above the opening-range high.</p>
+          <div class="command-row"><span class="command-label">Command</span><button class="copy" type="button" data-copy="python3 trader-entry/entry.py check TSLA --offline tests/fixtures/trader-entry/TSLA-2026-10-19-5m.json --now &quot;2026-10-19 10:15&quot;">Copy</button></div>
+          <pre class="command"><code>python3 trader-entry/entry.py check TSLA --offline tests/fixtures/trader-entry/TSLA-2026-10-19-5m.json --now "2026-10-19 10:15"</code></pre>
+          <pre class="terminal">TSLA  Mon 2026-10-19 10:15 ET  opening-range breakout (15-minute range) on 5-minute bars (Yahoo, free, can lag)
+Opening range 9:30-9:45: high $362.18, low $354.47 (3 of 3 bars).
+TRIGGERED 10:15 AM at $364.18: the 10:10 bar (bar 8) closed above the range high $362.18 (+0.55%).
+This is the moment to get in, if you take the trade. Nothing was placed.
+Next: set the stop and target BEFORE you buy: /trader-exit (exit.py plan --from trader/entry.json).</pre>
+        </div>
+      </details>
+
+      <details class="step" id="exit" open>
+        <summary><span class="step-num">03</span><span class="step-title">Set a stop and target<span class="step-caption">Define the risk before considering an order.</span></span><span class="step-tag">$358.32 / $370.04</span></summary>
+        <div class="step-body">
+          <p class="step-description">The stop is the opening-range midpoint, rounded down to the cent. The target is 1R, the same distance above entry as the stop is below it.</p>
+          <div class="command-row"><span class="command-label">Command</span><button class="copy" type="button" data-copy="python3 trader-exit/exit.py plan --symbol TSLA --entry 364.18 --or-high 362.18 --or-low 354.47 --stop or-mid --target 1R --date 2026-10-19 --time &quot;10:15 AM&quot; --now &quot;2026-10-19 10:15&quot;">Copy</button></div>
+          <pre class="command"><code>python3 trader-exit/exit.py plan --symbol TSLA --entry 364.18 --or-high 362.18 --or-low 354.47 --stop or-mid --target 1R --date 2026-10-19 --time "10:15 AM" --now "2026-10-19 10:15"</code></pre>
+          <pre class="terminal">Exit plan: TSLA long, Mon 2026-10-19, opening-range breakout on 5-minute bars
+  Entry         $364.18 at 10:15 AM
+  Stop          $358.32  opening-range midpoint: ($362.18 + $354.47) / 2 = $358.325, rounded down
+  Target        $370.04  1R (one times the risk)
+  Risk a share  $5.86 (1.61% of the entry)
+  Reward:risk   1.0
+  Flat by       15:55 ET, win or lose: no overnight hold
+Set before the entry. If price hits the stop, you are out; never move it further away.
+A stop is a plan, not a guarantee: a gap or a fast market can fill past it.
+Next: /trader-timemachine replays it, then /trader-budget sizes it to your max loss. Nothing was placed.</pre>
+        </div>
+      </details>
+
+      <details class="step" id="replay" open>
+        <summary><span class="step-num">04</span><span class="step-title">Replay historical sessions<span class="step-caption">Use the stock’s recent bars as a reality check, not a prediction.</span></span><span class="step-tag">10,000 replays</span></summary>
+        <div class="step-body">
+          <p class="step-description">The same entry/stop/target rule was simulated against recent 5-minute bars, then checked against the prior sessions in the fixture.</p>
+          <div class="command-row"><span class="command-label">Command</span><button class="copy" type="button" data-copy="python3 trader-timemachine/timemachine.py run --plan tests/fixtures/trader-budget/plan-tsla.json --offline tests/fixtures/trader-timemachine/TSLA-60d5m.json.gz --now &quot;2026-10-19 10:50&quot; --replays 10000 --seed 19">Copy</button></div>
+          <pre class="command"><code>python3 trader-timemachine/timemachine.py run --plan tests/fixtures/trader-budget/plan-tsla.json --offline tests/fixtures/trader-timemachine/TSLA-60d5m.json.gz --now "2026-10-19 10:50" --replays 10000 --seed 19</code></pre>
+          <pre class="terminal">TSLA buy, Monday 2026-10-19: entry 364.18 at 10:15 AM (bar 8), stop 358.32, target 370.04 (1R, risk 5.86 a share).
+10,000 replays of the rest of the session, 10:15 AM to 4:00 PM (69 five-minute bars), seed 19.
+Each bar is drawn whole from TSLA's own 5-min bars at the same time of day (+-2 bars) over its last 59 full sessions (2026-07-27 to 2026-10-16).
+
+  target first   29.4 %
+  stop first     25.5 %
+  neither        45.1 %   still open at 4:00 PM
+  green          51.7 %   target first, or above the entry at 4:00 PM
+
+  Price at 4:00 PM: median 364.36, 90 % of replays between 355.54 and 373.54.
+  Average R: +0.034 (R = the 5.86 risk: +1R at the target, -1R at the stop).
+
+History: the same rule (15-min opening range, stop at the opening-range midpoint, 1R target) on each of those 59 real sessions fired 33 times: 13 target, 15 stop, 5 neither. Average R -0.062.
+
+Close to a coin flip: target first 29.4 % vs stop first 25.5 %.
+45.1 % of the replays hit neither by 4:00 PM; the price at 4:00 PM decides those.
+
+A simulation built from TSLA's own last 59 full sessions. It is not a prediction: earnings, news and halts can do things those sessions never did. Same seed, same numbers. Repeat this run with --seed 19.
+Next: /trader-budget sizes it to your budget and your max loss per trade.</pre>
+        </div>
+      </details>
+
+      <details class="step" id="budget" open>
+        <summary><span class="step-num">05</span><span class="step-title">Size to the budget<span class="step-caption">The smallest configured limit determines share count.</span></span><span class="step-tag">8 shares</span></summary>
+        <div class="step-body">
+          <p class="step-description">With a $5,000 account and $50 max risk, the max-loss limit allows 8 whole shares. The other limits would allow more, so max loss binds.</p>
+          <div class="command-row"><span class="command-label">Command</span><button class="copy" type="button" data-copy="python3 trader-budget/size.py --plan tests/fixtures/trader-budget/plan-tsla.json --config trader-budget/config.example.json --portfolio /tmp/day-trader-no-portfolio.json --now &quot;2026-10-19 10:15&quot;">Copy</button></div>
+          <pre class="command"><code>python3 trader-budget/size.py --plan tests/fixtures/trader-budget/plan-tsla.json --config trader-budget/config.example.json --portfolio /tmp/day-trader-no-portfolio.json --now "2026-10-19 10:15"</code></pre>
+          <pre class="terminal">TSLA buy, opening-range breakout, entry 364.18 at 10:15 AM
+Stop 358.32: opening-range midpoint. Target 370.04: 1R (one times the risk).
+Sized at 364.18 (the plan's entry). Risk 5.86 a share (entry 364.18 minus stop 358.32). Reward:risk 1.00.
+
+Limits (whole shares; the smallest one wins):
+  max loss      $50 max loss / 5.86 risk a share                             8 shares  &lt;- binds
+  position cap  75% of $5,000 = $3,750 / 364.18                             10 shares
+  max order     $4,000 / 364.18                                             10 shares
+  cash          budget $5,000 minus the $500 cash buffer = $4,500 / 364.18  12 shares
+
+Size: 8 shares of TSLA = $2,913.44 at 364.18. Max loss at the stop: 8 x 5.86 = $46.88.
+A stop is an order, not a promise: in a fast market it can fill below 358.32.
+
+Proposed bracket order (place_stock_order arguments, nothing has been placed):
+  buy 8 TSLA, market, day, take-profit 370.04, stop-loss 358.32
+Flat by 15:55 New York: anything still open then gets closed (trader-alerts rings, trader-broker flatten).
+
+Next: trader-risk checks it, then trader-broker asks you yes or no.
+Education and tooling, not financial advice.</pre>
+        </div>
+      </details>
+
+      <details class="step" id="risk" open>
+        <summary><span class="step-num">06</span><span class="step-title">Check risk limits<span class="step-caption">The order passes the configured checks for this historical example.</span></span><span class="step-tag">PASS</span></summary>
+        <div class="step-body">
+          <p class="step-description">The risk checker validates the proposed order against the example configuration. A pass is not a recommendation to trade.</p>
+          <div class="command-row"><span class="command-label">Command</span><button class="copy" type="button" data-copy="python3 trader-risk/check.py --orders tests/fixtures/trader-risk/orders-tsla.json --config trader-budget/config.example.json --portfolio /tmp/day-trader-no-portfolio.json --prices /tmp/day-trader-no-prices.json --state /tmp/day-trader-no-state.json --now &quot;2026-10-19 10:15&quot;">Copy</button></div>
+          <pre class="command"><code>python3 trader-risk/check.py --orders tests/fixtures/trader-risk/orders-tsla.json --config trader-budget/config.example.json --portfolio /tmp/day-trader-no-portfolio.json --prices /tmp/day-trader-no-prices.json --state /tmp/day-trader-no-state.json --now "2026-10-19 10:15"</code></pre>
+          <pre class="terminal">PASS  #1 buy TSLA 8 shares, entry
+          entry 364.18 (the plan's entry), stop 358.32, target 370.04: risk 5.86 a share
+          max loss $46.88 (limit $50), reward:risk 1.00 (min 1)
+          today before this: 0 of 3 trades, $0 of $150 daily loss
+
+1 passed, 0 blocked at 2026-10-19 10:15 New York. Cash after the passed orders: $2,086.56 (paper account).
+Every order passed. trader-broker still asks you yes or no for each one.
+Education and tooling, not financial advice.</pre>
+        </div>
+      </details>
+
+      <details class="step" id="broker" open>
+        <summary><span class="step-num">07</span><span class="step-title">Preview the broker ticket<span class="step-caption">The sample is paper-mode and still waits for your explicit approval.</span></span><span class="step-tag">Waiting for approval</span></summary>
+        <div class="step-body">
+          <p class="step-description">This command only displays the ticket. It does not connect to a broker or place an order. In a configured workflow, a human must approve the exact order.</p>
+          <div class="command-row"><span class="command-label">Command</span><button class="copy" type="button" data-copy="python3 trader-broker/ticket.py show --orders tests/fixtures/trader-risk/orders-tsla.json --config trader-budget/config.example.json --now &quot;2026-10-19 10:15&quot;">Copy</button></div>
+          <pre class="command"><code>python3 trader-broker/ticket.py show --orders tests/fixtures/trader-risk/orders-tsla.json --config trader-budget/config.example.json --now "2026-10-19 10:15"</code></pre>
+          <pre class="terminal">ORDER 1 of 1, PAPER account, Alpaca
+  BUY 8 TSLA, market, good for today
+  stop-loss 358.32
+  take-profit 370.04
+  max loss about $46.88 if the stop fills at 358.32 (it can fill worse in a fast market)
+  why: opening-range breakout on TSLA: 8 shares, bound by your $50 max loss per trade (8 x 5.86 = $46.88 at the stop)
+  READY: trader-risk PASS, waiting for your yes
+  Claude will call place_stock_order with exactly:
+    {
+      "symbol": "TSLA",
+      "side": "buy",
+      "qty": "8",
+      "type": "market",
+      "time_in_force": "day",
+      "order_class": "bracket",
+      "take_profit_limit_price": "370.04",
+      "stop_loss_stop_price": "358.32"
+    }
+  Alpaca places the entry, then the stop-loss and the take-profit as two orders
+  that cancel each other: when one fills, the other is canceled.
+  Reply "yes" to place this one order, or "no" to skip it.
+  Claude's own card then asks again: Allow once places it, Deny stops it.
+
+One order at a time: a yes covers one ticket, never the batch. Education and tooling, not financial advice.</pre>
+          <p class="notice-inline">No broker action was taken for this static demo. Never enable automatic order approval.</p>
+        </div>
+      </details>
+
+      <div class="section-heading" id="tests">
+        <div><h2>Project test suite</h2><p>The repo’s Python tests can be run from its root directory.</p></div>
+      </div>
+      <div class="test-card">
+        <div class="command-row"><span class="command-label">Command</span><button class="copy" type="button" data-copy="python3 -m unittest discover -s tests -v">Copy</button></div>
+        <pre class="command"><code>python3 -m unittest discover -s tests -v</code></pre>
+        <div class="test-result"><span class="dot"></span> 327 tests passed</div>
+        <p>Validated in this session: 327 tests ran successfully. This static page shows the demo workflow output; it does not execute the suite inside your browser.</p>
+      </div>
+
+      <div class="section-heading" id="open">
+        <div><h2>Open this page</h2><p>No build step or external service is required.</p></div>
+      </div>
+      <div class="howto">
+        <p>From the project folder:</p>
+        <ol>
+          <li>Open <code>output/index.html</code> in Finder for this static demo, or start the interactive local dashboard with <code>python3 output/server.py</code>.</li>
+          <li>Visit <code>http://127.0.0.1:8765</code> for ticker search and live public data. Stop the server with Ctrl+C when finished.</li>
+        </ol>
+      </div>
+
+      <footer class="footnote">Built from bundled offline fixtures in this repository. Historical sample only. Not financial advice; simulated results are not predictions; a stop price does not guarantee a fill. No order has been placed.</footer>
+    </main>
+  </div>
+  <script>
+    document.querySelectorAll(".copy").forEach((button) => {
+      button.addEventListener("click", async () => {
+        const text = button.dataset.copy;
+        try {
+          await navigator.clipboard.writeText(text);
+          button.textContent = "Copied";
+          setTimeout(() => { button.textContent = "Copy"; }, 1400);
+        } catch {
+          button.textContent = "Select command";
+          setTimeout(() => { button.textContent = "Copy"; }, 1800);
+        }
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,1288 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8fc">
+  <title>Market dashboard | Day Trader Skill</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f8fc;
+      --panel: #ffffff;
+      --panel-2: #f1f5f9;
+      --line: #e2e8f0;
+      --text: #172033;
+      --muted: #667085;
+      --green: #16803c;
+      --green-bg: #eff6ff;
+      --red: #dc2626;
+      --amber: #a16207;
+      --blue: #2563eb;
+      --blue-soft: #eff6ff;
+      --sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--sans); }
+    button, input, select { font: inherit; }
+    button { color: inherit; }
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .topbar {
+      position: sticky;
+      z-index: 5;
+      top: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      min-height: 62px;
+      padding: 10px clamp(18px, 4vw, 48px);
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, .96);
+      backdrop-filter: blur(14px);
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; white-space: nowrap; font-size: 13px; font-weight: 750; }
+    .brand-mark { display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid #bfdbfe; border-radius: 9px; background: var(--blue-soft); color: var(--blue); }
+    .top-links { display: flex; align-items: center; gap: 20px; color: var(--muted); font-size: 12px; }
+    .top-links a { color: var(--muted); }
+    .top-links a[aria-current="page"] { color: var(--blue); font-weight: 750; }
+    .main { width: min(1440px, 100%); margin: 0 auto; padding: 26px clamp(16px, 3.5vw, 48px) 60px; }
+    .popular-watchlist { margin-bottom: 20px; }
+    .popular-head { display: flex; align-items: end; justify-content: space-between; gap: 14px; margin-bottom: 12px; }
+    .popular-head h2 { font-size: clamp(18px, 2.4vw, 23px); }
+    .popular-source { color: var(--muted); font-size: 10px; }
+    .popular-actions { display: flex; align-items: center; gap: 12px; }
+    .popular-refresh { padding: 7px 11px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--blue); cursor: pointer; font-size: 11px; font-weight: 700; }
+    .popular-refresh:disabled { opacity: .6; cursor: wait; }
+    .popular-status { min-height: 16px; margin-bottom: 9px; color: var(--muted); font-size: 10px; }
+    .popular-status.error, .popular-error { color: var(--red); }
+    .popular-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+    .popular-stock { display: flex; min-width: 0; min-height: 178px; flex-direction: column; align-items: stretch; justify-content: space-between; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); text-align: left; cursor: pointer; }
+    .popular-stock:hover, .popular-stock:focus-visible { border-color: #93c5fd; outline: none; box-shadow: 0 0 0 2px #dbeafe; }
+    .popular-stock-symbol { display: inline-flex; align-self: flex-start; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); color: var(--blue); font: 12px var(--mono); font-weight: 700; }
+    .popular-stock-name { display: block; min-height: 38px; margin-top: 12px; overflow: hidden; color: var(--text); font-size: 13px; font-weight: 550; text-overflow: ellipsis; }
+    .popular-stock-price { display: block; margin-top: 12px; color: var(--text); font-size: 19px; font-weight: 750; font-variant-numeric: tabular-nums; }
+    .popular-stock-change { display: block; margin-top: 2px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .popular-stock-change.positive { color: var(--green); }
+    .popular-stock-change.negative { color: var(--red); }
+    .popular-error { display: block; margin-top: 4px; font-size: 10px; overflow-wrap: anywhere; }
+    .india-intro { margin-bottom: 14px; padding: 18px; }
+    .india-intro p { margin: 7px 0 0; color: var(--muted); font-size: 12px; }
+    body[data-market="usa"] .india-only,
+    body[data-market="india"] .usa-only { display: none !important; }
+
+    .search-panel {
+      display: flex;
+      align-items: end;
+      gap: 12px;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--panel);
+    }
+
+    .field { display: grid; gap: 6px; min-width: 0; }
+    .field label { color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
+    .symbol-field { flex: 1 1 280px; }
+    .search-box { display: flex; height: 42px; }
+    .search-box input {
+      width: 100%;
+      min-width: 120px;
+      padding: 0 12px;
+      border: 1px solid var(--line);
+      border-right: 0;
+      border-radius: 8px 0 0 8px;
+      outline: none;
+      background: #ffffff;
+      color: var(--text);
+      font: 15px var(--mono);
+      text-transform: uppercase;
+    }
+    .search-box input:focus { border-color: var(--blue); }
+    .search-box button {
+      flex: 0 0 auto;
+      min-width: 104px;
+      padding: 0 17px;
+      border: 1px solid var(--blue);
+      border-radius: 0 8px 8px 0;
+      background: var(--blue);
+      color: #ffffff;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    .search-box button:hover { background: #1d4ed8; }
+    .search-box button:disabled { opacity: .6; cursor: wait; }
+    .compact-field { width: 128px; }
+    .compact-field input, .compact-field select {
+      width: 100%;
+      height: 42px;
+      padding: 0 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      outline: none;
+      background: #ffffff;
+      color: var(--text);
+    }
+    .compact-field input:focus, .compact-field select:focus { border-color: var(--blue); }
+
+    .subnotice { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 11px 2px 19px; color: var(--muted); font-size: 11px; }
+    .subnotice strong { color: var(--amber); font-weight: 650; }
+    .load-status { color: var(--muted); }
+
+    .summary { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin: 8px 0 16px; }
+    .eyebrow { margin-bottom: 4px; color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(26px, 4vw, 38px); letter-spacing: -.045em; line-height: 1.1; }
+    .quote { text-align: right; }
+    .quote-price { font-size: 27px; font-weight: 730; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+    .quote-meta { color: var(--muted); font: 11px var(--mono); }
+    .market-pill { display: inline-flex; align-items: center; gap: 6px; margin-top: 5px; padding: 3px 8px; border: 1px solid #bfdbfe; border-radius: 999px; background: var(--blue-soft); color: var(--blue); font-size: 10px; font-weight: 700; }
+
+    .main-grid { display: grid; grid-template-columns: minmax(0, 1.72fr) minmax(305px, .92fr); gap: 14px; align-items: stretch; }
+    .card { min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 15px 16px 10px; }
+    h2 { margin: 0; font-size: 14px; letter-spacing: -.01em; }
+    .hint { margin-top: 3px; color: var(--muted); font-size: 10px; }
+    .periods { display: flex; gap: 3px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: #f8fafc; }
+    .periods button { padding: 4px 8px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); cursor: pointer; font-size: 10px; }
+    .periods button.active { background: var(--blue-soft); color: var(--blue); }
+
+    .chart-wrap { position: relative; height: 336px; padding: 0 12px 12px; }
+    #price-chart { display: block; width: 100%; height: 100%; }
+    .chart-tooltip {
+      position: absolute;
+      z-index: 2;
+      display: none;
+      pointer-events: none;
+      padding: 8px 10px;
+      border: 1px solid #bfdbfe;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, .98);
+      box-shadow: 0 5px 20px #0005;
+      color: var(--text);
+      font: 10px/1.6 var(--mono);
+      white-space: nowrap;
+    }
+    .chart-legend { display: flex; gap: 12px; padding: 0 16px 14px; color: var(--muted); font-size: 10px; }
+    .legend-up { color: var(--green); }
+    .legend-down { color: var(--red); }
+
+    .trade-card { padding-bottom: 12px; }
+    .setup-state { display: flex; align-items: center; gap: 8px; margin: 4px 16px 13px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: #f8fafc; color: #475467; font-size: 11px; }
+    .status-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); }
+    .setup-state.triggered { border-color: #bbf7d0; background: #f0fdf4; color: var(--green); }
+    .setup-state.triggered .status-dot { background: var(--green); }
+    .setup-state.error { border-color: #fecaca; background: #fef2f2; color: var(--red); }
+    .setup-state.error .status-dot { background: var(--red); }
+    .trade-levels { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 16px; }
+    .level { padding: 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2); }
+    .level-label { color: var(--muted); font-size: 9px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+    .level-value { margin-top: 3px; font-size: 20px; font-weight: 720; font-variant-numeric: tabular-nums; }
+    .level.entry .level-value { color: var(--green); }
+    .level.stop .level-value { color: var(--red); }
+    .level.target .level-value { color: var(--green); }
+    .level-sub { color: var(--muted); font-size: 10px; }
+    .trade-divider { height: 1px; margin: 14px 16px; background: var(--line); }
+    .sizing-title { padding: 0 16px 8px; color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
+    .sizing { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 16px; }
+    .sizing strong { font-size: 15px; }
+    .sizing span { color: var(--muted); font-size: 10px; text-align: right; }
+    .trade-disclaimer { margin: 11px 16px 0; color: var(--muted); font-size: 10px; }
+
+    .metrics-row { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin: 13px 0; }
+    .metric { padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+    .metric-label { color: var(--muted); font-size: 9px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
+    .metric-value { margin-top: 4px; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .metric-sub { color: var(--muted); font-size: 10px; }
+
+    .whatif { margin-top: 14px; padding-bottom: 15px; }
+    .whatif-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; gap: 10px; padding: 0 16px 13px; }
+    .whatif-fields label { display: grid; gap: 5px; color: var(--muted); font-size: 9px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+    .whatif-fields input[type="number"] { width: 100%; height: 38px; padding: 0 9px; border: 1px solid var(--line); border-radius: 7px; outline: none; background: #fff; color: var(--text); font: 13px var(--mono); }
+    .whatif-fields input:focus { border-color: var(--blue); }
+    .fractional-toggle { display: flex !important; align-items: center; gap: 7px !important; min-height: 38px; color: #475467 !important; letter-spacing: 0 !important; text-transform: none !important; white-space: nowrap; }
+    .fractional-toggle input { accent-color: var(--blue); }
+    .whatif-results { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 0 16px; }
+    .whatif-result { min-width: 0; padding: 10px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
+    .whatif-result span { display: block; color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    .whatif-result strong { display: block; margin-top: 4px; overflow-wrap: anywhere; font-size: 16px; font-variant-numeric: tabular-nums; }
+    .whatif-result.pnl-positive strong { color: var(--green); }
+    .whatif-result.pnl-negative strong { color: var(--red); }
+    .whatif-note { margin: 10px 16px 0; color: var(--muted); font-size: 10px; }
+
+    .groww-panel { margin-bottom: 14px; padding-bottom: 14px; }
+    .groww-form { display: flex; align-items: end; gap: 10px; padding: 0 16px; }
+    .groww-form .field { flex: 1 1 220px; }
+    .groww-form input, .groww-form select { width: 100%; height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: #fff; color: var(--text); font: 13px var(--mono); }
+    .groww-form input[type="text"] { text-transform: uppercase; }
+    .groww-form input:focus, .groww-form select:focus { border-color: var(--blue); outline: none; }
+    .option-chain-form .field { flex: 1 1 150px; }
+    .groww-form button { min-height: 40px; padding: 0 15px; border: 1px solid var(--blue); border-radius: 7px; background: var(--blue); color: #fff; cursor: pointer; font-weight: 700; }
+    .groww-form button:hover { background: #1d4ed8; }
+    .groww-form button:disabled { opacity: .6; cursor: wait; }
+    .groww-hint, .groww-status { margin: 9px 16px 0; color: var(--muted); font-size: 10px; }
+    .groww-status.error { color: var(--red); }
+    .groww-result { margin: 12px 16px 0; }
+    .groww-price { margin-bottom: 9px; font-size: 25px; font-weight: 750; font-variant-numeric: tabular-nums; }
+    .groww-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 8px; }
+    .groww-value { min-width: 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
+    .groww-value span { display: block; color: var(--muted); font-size: 9px; font-weight: 700; overflow-wrap: anywhere; }
+    .groww-value strong { display: block; margin-top: 3px; overflow-wrap: anywhere; font-size: 12px; font-variant-numeric: tabular-nums; }
+    .groww-raw { margin-top: 10px; color: var(--muted); font-size: 10px; }
+    .groww-raw pre { overflow: auto; max-height: 260px; margin: 7px 0 0; padding: 10px; border-radius: 7px; background: var(--panel-2); color: var(--text); font-size: 10px; }
+    .option-chain-summary { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+    .option-chain-summary strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+    .option-chain-summary span { color: var(--muted); font-size: 10px; }
+    .option-chain-table { min-width: 1180px; }
+    .option-chain-table th { background: #f8fafc; }
+    .option-chain-table th, .option-chain-table td { text-align: right; }
+    .option-chain-table th:first-child, .option-chain-table td:first-child { text-align: left; }
+    .call-header { color: var(--blue); }
+    .put-header { color: var(--amber); }
+
+    .below-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(340px, .8fr); gap: 14px; margin-top: 14px; }
+    .news-list { display: grid; }
+    .news-item { padding: 12px 16px; border-top: 1px solid var(--line); }
+    .news-title { color: var(--text); font-size: 12px; font-weight: 650; line-height: 1.45; }
+    .news-title:hover { color: var(--blue); }
+    .news-meta { margin-top: 5px; color: var(--muted); font-size: 10px; }
+    .tag { display: inline-block; margin: 5px 4px 0 0; padding: 2px 6px; border: 1px solid var(--line); border-radius: 999px; color: #475467; font-size: 9px; }
+    .empty-note { padding: 17px 16px; color: var(--muted); font-size: 11px; }
+
+    .fundamentals-top { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0 14px 13px; }
+    .fund-metric { padding: 10px; border-radius: 8px; background: var(--panel-2); }
+    .fund-metric span { display: block; color: var(--muted); font-size: 9px; }
+    .fund-metric strong { display: block; margin-top: 3px; font-size: 13px; font-variant-numeric: tabular-nums; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; white-space: nowrap; }
+    th, td { padding: 8px 10px; border-top: 1px solid var(--line); text-align: right; font-size: 10px; font-variant-numeric: tabular-nums; }
+    th { color: var(--muted); font-weight: 650; }
+    th:first-child, td:first-child { padding-left: 14px; text-align: left; }
+    .fund-note { padding: 10px 14px 13px; color: var(--muted); font-size: 10px; }
+    .error-card { margin: 12px 0; padding: 12px 14px; border: 1px solid #fecaca; border-radius: 9px; background: #fef2f2; color: #b42318; font-size: 11px; }
+
+    .sources { margin-top: 14px; }
+    .sources-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 0 14px 14px; }
+    .source-item { min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
+    .source-item strong { display: block; font-size: 11px; }
+    .source-item span { display: block; margin-top: 4px; color: var(--muted); font-size: 9px; line-height: 1.4; }
+    .source-status { color: var(--blue) !important; font-weight: 700; }
+
+    .empty {
+      display: grid;
+      min-height: 380px;
+      place-items: center;
+      margin-top: 14px;
+      padding: 30px;
+      border: 1px dashed #cbd5e1;
+      border-radius: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
+    .empty strong { display: block; margin-bottom: 5px; color: var(--text); font-size: 17px; }
+    .empty-icon { display: grid; width: 50px; height: 50px; margin: 0 auto 13px; place-items: center; border: 1px solid #bfdbfe; border-radius: 15px; background: var(--blue-soft); color: var(--blue); font-size: 22px; }
+    .hidden { display: none !important; }
+    .footer { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; }
+    .footer strong { color: var(--amber); }
+
+    @media (max-width: 930px) {
+      .main-grid, .below-grid { grid-template-columns: 1fr; }
+      .popular-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .trade-card { padding-bottom: 16px; }
+    }
+    @media (max-width: 680px) {
+      .topbar { gap: 10px; }
+      .top-links { gap: 10px; font-size: 10px; }
+      .popular-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .popular-stock { min-height: 160px; padding: 12px; }
+      .popular-stock-price { font-size: 17px; }
+      .popular-actions { align-items: flex-end; flex-direction: column; gap: 5px; }
+      .search-panel { align-items: stretch; flex-wrap: wrap; }
+      .symbol-field { flex-basis: 100%; }
+      .compact-field { flex: 1 1 130px; }
+      .compact-field label { font-size: 9px; }
+      .subnotice { align-items: flex-start; flex-direction: column; }
+      .groww-form { align-items: stretch; flex-direction: column; }
+      .groww-form .field { flex: 0 1 auto; }
+      .summary { align-items: flex-start; flex-direction: column; }
+      .quote { text-align: left; }
+      .metrics-row { grid-template-columns: repeat(2, minmax(0,1fr)); }
+      .chart-wrap { height: 285px; }
+      .below-grid { grid-template-columns: minmax(0,1fr); }
+      .whatif-fields { grid-template-columns: repeat(2, minmax(0,1fr)); }
+      .whatif-results { grid-template-columns: repeat(2, minmax(0,1fr)); }
+      .sources-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    }
+  </style>
+</head>
+<body data-market="usa">
+  <header class="topbar">
+    <a class="brand" href="usa.html"><span class="brand-mark" aria-hidden="true">↗</span> DAY TRADER SKILL</a>
+    <div class="top-links">
+      <a class="market-link" href="usa.html">USA</a>
+      <a class="market-link" href="india.html">India</a>
+      <a href="index.html">Demo output</a>
+      <span>Market data · read only</span>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="popular-watchlist" aria-labelledby="popular-title">
+      <div class="popular-head">
+        <div>
+          <div class="eyebrow">Live watchlist</div>
+          <h2 id="popular-title">Popular USA Stocks &amp; ETFs</h2>
+        </div>
+        <div class="popular-actions">
+          <span class="popular-source" id="popular-source">Yahoo Finance · may be delayed</span>
+          <button class="popular-refresh" id="popular-refresh" type="button">Refresh</button>
+        </div>
+      </div>
+      <div class="popular-status" id="popular-status" aria-live="polite">Loading quotes…</div>
+      <div class="popular-grid" id="popular-grid"></div>
+    </section>
+
+    <section class="card india-intro india-only">
+      <h1>India market data</h1>
+      <p>Groww quote and option-chain lookups use your local access token. This page does not currently provide India charts, company fundamentals, or news.</p>
+    </section>
+
+    <form class="search-panel usa-only" id="search-form">
+      <div class="field symbol-field">
+        <label for="symbol-input">Stock ticker</label>
+        <div class="search-box">
+          <input id="symbol-input" name="symbol" type="search" value="TSLA" placeholder="e.g. TSLA, AAPL, 3M, BRK.B" autocomplete="off" maxlength="12" required>
+          <button id="search-button" type="submit">Search stock</button>
+        </div>
+      </div>
+      <div class="field compact-field">
+        <label for="budget-input">Sizing budget ($)</label>
+        <input id="budget-input" name="budget" type="number" min="0.01" step="any" value="5000">
+      </div>
+      <div class="field compact-field">
+        <label for="risk-input">Max risk per trade ($)</label>
+        <input id="risk-input" name="max_loss" type="number" min="0.01" step="any" value="50">
+      </div>
+    </form>
+
+    <div class="subnotice usa-only">
+      <span>Yahoo Finance quotes refresh on search and about every 60 seconds; data may be delayed and is not guaranteed real-time. Chart, news, and SEC data depend on their providers. No orders are sent.</span>
+      <span class="load-status" id="load-status" aria-live="polite">Enter a ticker, then search.</span>
+    </div>
+
+    <section class="card groww-panel india-only" aria-labelledby="groww-title">
+      <div class="card-head">
+        <div><h2 id="groww-title">Groww quote · NSE Cash</h2><div class="hint">Official Groww endpoint · quote data only</div></div>
+      </div>
+      <form class="groww-form" id="groww-form">
+        <div class="field">
+          <label for="groww-symbol">Groww trading symbol · NSE / CASH</label>
+          <input id="groww-symbol" name="trading_symbol" type="text" value="NIFTY" maxlength="30" autocomplete="off" required>
+        </div>
+        <button id="groww-button" type="submit">Fetch Groww quote</button>
+      </form>
+      <p class="groww-hint">The server needs GROWW_ACCESS_TOKEN in its environment. Keep the token local; never paste it into this page or commit it. This endpoint returns a quote, not chart history, news, fundamentals, or trade signals. The fetch time is local receipt time; use any timestamp in Groww’s response to assess quote freshness.</p>
+      <div class="groww-status" id="groww-status" aria-live="polite">Ready · enter a symbol and fetch a quote.</div>
+      <div class="groww-result hidden" id="groww-result">
+        <div class="groww-price" id="groww-price">—</div>
+        <div class="groww-fields" id="groww-fields"></div>
+        <details class="groww-raw"><summary>Full Groww response</summary><pre id="groww-raw"></pre></details>
+      </div>
+    </section>
+
+    <section class="card groww-panel india-only" aria-labelledby="option-chain-title">
+      <div class="card-head">
+        <div><h2 id="option-chain-title">Groww option chain · F&amp;O</h2><div class="hint">Strike-by-strike CE/PE prices, open interest, volume, and available Greeks</div></div>
+      </div>
+      <form class="groww-form option-chain-form" id="option-chain-form">
+        <div class="field">
+          <label for="option-exchange">Exchange</label>
+          <select id="option-exchange" name="exchange">
+            <option value="NSE" selected>NSE</option>
+            <option value="BSE">BSE</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="option-underlying">Underlying</label>
+          <input id="option-underlying" name="underlying" type="text" value="NIFTY" maxlength="30" autocomplete="off" required>
+        </div>
+        <div class="field">
+          <label for="option-expiry">Expiry date</label>
+          <input id="option-expiry" name="expiry_date" type="date" required>
+        </div>
+        <button id="option-chain-button" type="submit">Fetch option chain</button>
+      </form>
+      <p class="groww-hint">Requires the same local GROWW_ACCESS_TOKEN as the quote panel. Choose an expiry supported by Groww for this underlying and exchange. Options data is informational; this panel does not place trades.</p>
+      <div class="groww-status" id="option-chain-status" aria-live="polite">Enter the underlying and expiry, then fetch the chain.</div>
+      <div class="groww-result hidden" id="option-chain-result">
+        <div class="option-chain-summary">
+          <strong id="option-underlying-ltp">Underlying LTP · —</strong>
+          <span id="option-chain-meta"></span>
+        </div>
+        <div class="table-wrap">
+          <table class="option-chain-table">
+            <thead>
+              <tr><th rowspan="2">Strike</th><th class="call-header" colspan="6">Call (CE)</th><th class="put-header" colspan="6">Put (PE)</th></tr>
+              <tr><th>Symbol</th><th>LTP</th><th>Open interest</th><th>Volume</th><th>Delta</th><th>IV</th><th>Symbol</th><th>LTP</th><th>Open interest</th><th>Volume</th><th>Delta</th><th>IV</th></tr>
+            </thead>
+            <tbody id="option-chain-rows"></tbody>
+          </table>
+        </div>
+        <details class="groww-raw"><summary>Full Groww response</summary><pre id="option-chain-raw"></pre></details>
+      </div>
+    </section>
+
+    <div id="error-list" class="usa-only"></div>
+    <section class="empty usa-only" id="empty-state" aria-live="polite">
+      <div><div class="empty-icon" aria-hidden="true">⌕</div><strong>Search a ticker to load its dashboard</strong>Price history, opening-range status, relevant headlines, and SEC-reported quarterly fundamentals will appear here.<br><br><span>Fundamentals require a personal SEC User-Agent configured in your environment or <code>trader/config.json</code>.</span></div>
+    </section>
+
+    <div id="dashboard" class="hidden usa-only">
+      <section class="summary">
+        <div>
+          <div class="eyebrow" id="company-symbol">NASDAQ · TSLA</div>
+          <h1 id="company-name">Tesla, Inc.</h1>
+        </div>
+        <div class="quote">
+          <div class="quote-price" id="current-price">—</div>
+          <div class="quote-meta" id="quote-meta">Delayed market data</div>
+          <div class="market-pill" id="market-state">Market status loading</div>
+        </div>
+      </section>
+
+      <div class="main-grid">
+        <section class="card">
+          <div class="card-head">
+            <div><h2>Price history</h2><div class="hint" id="chart-hint">Daily OHLC · Yahoo Finance</div></div>
+            <div class="periods" aria-label="Chart range">
+              <button type="button" data-period="1mo">1M</button>
+              <button type="button" data-period="3mo" class="active">3M</button>
+              <button type="button" data-period="6mo">6M</button>
+              <button type="button" data-period="1y">1Y</button>
+              <button type="button" data-period="5y">5Y</button>
+            </div>
+          </div>
+          <div class="chart-wrap" id="chart-wrap">
+            <canvas id="price-chart" aria-label="Candlestick price chart"></canvas>
+            <div class="chart-tooltip" id="chart-tooltip"></div>
+          </div>
+          <div class="chart-legend"><span class="legend-up">● Up day</span><span class="legend-down">● Down day</span><span>Entry, stop and target lines show only when an opening-range trigger exists.</span></div>
+        </section>
+
+        <section class="card trade-card">
+          <div class="card-head"><div><h2>Setup &amp; trade levels</h2><div class="hint">15-minute opening-range breakout · long-only</div></div></div>
+          <div class="setup-state" id="setup-state"><span class="status-dot"></span><span id="setup-message">Searching market data…</span></div>
+          <div class="trade-levels">
+            <div class="level entry"><div class="level-label">Trigger entry (historical close)</div><div class="level-value" id="entry-level">—</div><div class="level-sub" id="entry-sub">Only after a confirmed trigger</div></div>
+            <div class="level stop"><div class="level-label">Stop / exit</div><div class="level-value" id="stop-level">—</div><div class="level-sub" id="stop-sub">Plan only</div></div>
+            <div class="level target"><div class="level-label">Target / exit</div><div class="level-value" id="target-level">—</div><div class="level-sub" id="target-sub">1R target</div></div>
+            <div class="level"><div class="level-label">Risk / share</div><div class="level-value" id="risk-level">—</div><div class="level-sub">Entry minus stop</div></div>
+          </div>
+          <div class="trade-divider"></div>
+          <div class="sizing-title">Illustrative position sizing</div>
+          <div class="sizing"><strong id="size-result">Waiting for setup</strong><span id="size-caption">Adjust the demo inputs above.</span></div>
+          <p class="trade-disclaimer">No setup = no entry price. Trigger prices are historical bar closes, not a current buy recommendation. These levels use the repo’s opening-range midpoint stop and 1R target only after a trigger. No order is submitted.</p>
+        </section>
+      </div>
+
+      <section class="metrics-row" aria-label="Market statistics">
+        <div class="metric"><div class="metric-label">Previous close</div><div class="metric-value" id="prev-close">—</div><div class="metric-sub">Yahoo Finance</div></div>
+        <div class="metric"><div class="metric-label">Day change</div><div class="metric-value" id="day-change">—</div><div class="metric-sub">vs previous close</div></div>
+        <div class="metric"><div class="metric-label">Chart range high / low</div><div class="metric-value" id="week-range">—</div><div class="metric-sub">selected period</div></div>
+        <div class="metric"><div class="metric-label">Latest bar</div><div class="metric-value" id="bar-time">—</div><div class="metric-sub" id="exchange-name">Daily bar</div></div>
+      </section>
+
+      <section class="card whatif" aria-labelledby="whatif-title">
+        <div class="card-head"><div><h2 id="whatif-title">Profit / loss what-if calculator</h2><div class="hint">Estimate a trade outcome for any investment amount and price pair.</div></div></div>
+        <div class="whatif-fields">
+          <label for="investment-input">Investment amount ($)<input id="investment-input" type="number" min="0.01" step="any" value="1000"></label>
+          <label for="buy-price-input">Buy price per share ($)<input id="buy-price-input" type="number" min="0.0001" step="any" placeholder="Set by live quote"></label>
+          <label for="exit-price-input">Exit price per share ($)<input id="exit-price-input" type="number" min="0.0001" step="any" placeholder="Set by live quote"></label>
+          <label class="fractional-toggle"><input id="fractional-input" type="checkbox" checked> Allow fractional shares</label>
+        </div>
+        <div class="whatif-results">
+          <div class="whatif-result"><span>Estimated shares</span><strong id="calc-shares">—</strong></div>
+          <div class="whatif-result"><span>Amount invested</span><strong id="calc-invested">—</strong></div>
+          <div class="whatif-result" id="calc-pnl-card"><span>Estimated profit / loss</span><strong id="calc-pnl">Enter prices</strong></div>
+          <div class="whatif-result" id="calc-return-card"><span>Return</span><strong id="calc-return">—</strong></div>
+        </div>
+        <p class="whatif-note" id="calc-note">Illustration only; excludes fees, taxes, slippage, and price movement. Fractional-share availability depends on your broker.</p>
+      </section>
+
+      <section class="below-grid">
+        <article class="card">
+          <div class="card-head"><div><h2>News &amp; SEC filings</h2><div class="hint">Recent items from the repo’s news monitor</div></div></div>
+          <div class="news-list" id="news-list"><div class="empty-note">Loading headlines…</div></div>
+        </article>
+        <article class="card">
+          <div class="card-head"><div><h2>Company fundamentals</h2><div class="hint">SEC XBRL-reported data · quarterly</div></div></div>
+          <div class="fundamentals-top">
+            <div class="fund-metric"><span>TTM revenue</span><strong id="ttm-revenue">—</strong></div>
+            <div class="fund-metric"><span>TTM diluted EPS</span><strong id="ttm-eps">—</strong></div>
+            <div class="fund-metric"><span>Indicative P/E (TTM)</span><strong id="pe-ratio">—</strong></div>
+          </div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Quarter</th><th>Revenue</th><th>Revenue YoY</th><th>Net income</th><th>Diluted EPS</th><th>Net margin</th></tr></thead>
+            <tbody id="quarter-rows"><tr><td colspan="6" class="empty-note">Loading SEC fundamentals…</td></tr></tbody>
+          </table></div>
+          <div class="fund-note" id="fundamental-note">P/E is computed as latest price divided by SEC TTM diluted EPS. It is not available for companies without usable positive EPS. Figures can be delayed or incomplete.</div>
+        </article>
+      </section>
+
+      <section class="card sources usa-only">
+        <div class="card-head"><div><h2>Repository data sources</h2><div class="hint">Current ticker lookup uses only the sources that provide relevant ticker data.</div></div></div>
+        <div class="sources-grid">
+          <div class="source-item"><strong>Yahoo Finance</strong><span>Current/last quote, OHLC chart bars, headlines.</span><span class="source-status" id="source-yahoo">Ticker data source</span></div>
+          <div class="source-item"><strong>SEC EDGAR</strong><span>XBRL fundamentals and issuer filings. SEC identity required.</span><span class="source-status" id="source-sec">Checking access…</span></div>
+          <div class="source-item"><strong>Nasdaq Trader</strong><span>US symbol lists used by whole-universe scanner runs.</span><span class="source-status">Scanner source; not called for one ticker</span></div>
+          <div class="source-item"><strong>House Clerk</strong><span>Public member-trade disclosures for the Pelosi tracker.</span><span class="source-status">Separate skill; not ticker-market data</span></div>
+          <div class="source-item"><strong>Stooq</strong><span>Alternative quote source supported by price-alert tooling.</span><span class="source-status">Not used for this dashboard quote</span></div>
+        </div>
+      </section>
+    </div>
+
+    <footer class="footer"><strong>Research tool, not financial advice.</strong> Public market/filing data may be delayed, incomplete, or unofficial. Simulations are not predictions. A stop price cannot guarantee a fill. This dashboard is local-only, read-only, long-only for this setup, and has no broker-order endpoint.</footer>
+  </main>
+
+  <script>
+    const marketPage = document.body.dataset.market === "india" ? "india" : "usa";
+    document.title = `${marketPage === "india" ? "India" : "USA"} market dashboard | Day Trader Skill`;
+    document.querySelector(`.market-link[href="${marketPage}.html"]`)?.setAttribute("aria-current", "page");
+    const popularTitle = document.getElementById("popular-title");
+    const popularSource = document.getElementById("popular-source");
+    const popularGrid = document.getElementById("popular-grid");
+    const popularStatus = document.getElementById("popular-status");
+    const popularRefresh = document.getElementById("popular-refresh");
+    popularTitle.textContent = marketPage === "india"
+      ? "Popular India Stocks"
+      : "Popular USA Stocks & ETFs";
+    popularSource.textContent = marketPage === "india"
+      ? "Groww NSE/CASH · token required"
+      : "Yahoo Finance · may be delayed";
+
+    const form = document.getElementById("search-form");
+    const input = document.getElementById("symbol-input");
+    const budgetInput = document.getElementById("budget-input");
+    const riskInput = document.getElementById("risk-input");
+    const searchButton = document.getElementById("search-button");
+    const statusEl = document.getElementById("load-status");
+    const growwForm = document.getElementById("groww-form");
+    const growwInput = document.getElementById("groww-symbol");
+    const growwButton = document.getElementById("groww-button");
+    const growwStatus = document.getElementById("groww-status");
+    const optionChainForm = document.getElementById("option-chain-form");
+    const optionChainButton = document.getElementById("option-chain-button");
+    const optionChainStatus = document.getElementById("option-chain-status");
+    const canvas = document.getElementById("price-chart");
+    const ctx = canvas.getContext("2d");
+    let activePeriod = "3mo";
+    let currentData = null;
+    let currentBars = [];
+    let calculatorSymbol = null;
+    let calculatorBuyEdited = false;
+    let calculatorExitEdited = false;
+
+    const money = (value, currency = "USD") => {
+      if (value === null || value === undefined || !Number.isFinite(Number(value))) return "—";
+      return new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 2 }).format(Number(value));
+    };
+    const compactMoney = (value) => {
+      if (value === null || value === undefined || !Number.isFinite(Number(value))) return "—";
+      const n = Number(value);
+      const abs = Math.abs(n);
+      const divisor = abs >= 1e12 ? 1e12 : abs >= 1e9 ? 1e9 : abs >= 1e6 ? 1e6 : 1;
+      const suffix = divisor === 1e12 ? "T" : divisor === 1e9 ? "B" : divisor === 1e6 ? "M" : "";
+      return "$" + (n / divisor).toFixed(divisor === 1 ? 0 : 2) + suffix;
+    };
+    const safeText = (value) => String(value ?? "");
+
+    function renderPopularStocks(payload) {
+      popularGrid.replaceChildren();
+      (payload.items || []).forEach((item) => {
+        const currency = item.currency || (marketPage === "india" ? "INR" : "USD");
+        const card = document.createElement("button");
+        card.className = "popular-stock";
+        card.type = "button";
+        card.setAttribute("aria-label", `View ${item.symbol} in the dashboard`);
+
+        const details = document.createElement("span");
+        const ticker = document.createElement("span");
+        ticker.className = "popular-stock-symbol";
+        ticker.textContent = item.symbol;
+        const name = document.createElement("span");
+        name.className = "popular-stock-name";
+        name.textContent = item.name;
+        details.append(ticker, name);
+
+        const quote = document.createElement("span");
+        const price = document.createElement("strong");
+        price.className = "popular-stock-price";
+        price.textContent = item.price == null ? "—" : money(item.price, currency);
+        const change = document.createElement("span");
+        change.className = "popular-stock-change";
+        if (item.change != null && item.change_pct != null) {
+          change.textContent = `${item.change > 0 ? "+" : ""}${money(item.change, currency)} (${item.change_pct > 0 ? "+" : ""}${item.change_pct.toFixed(2)}%)`;
+          change.classList.add(item.change >= 0 ? "positive" : "negative");
+        } else {
+          change.textContent = item.error ? "Quote unavailable" : "Change unavailable";
+        }
+        quote.append(price, change);
+        if (item.error) {
+          const error = document.createElement("span");
+          error.className = "popular-error";
+          error.textContent = item.error;
+          quote.append(error);
+        }
+        card.append(details, quote);
+        card.addEventListener("click", () => {
+          if (marketPage === "usa") {
+            input.value = item.symbol;
+            search(item.symbol);
+            return;
+          }
+          growwInput.value = item.symbol;
+          document.getElementById("option-underlying").value = item.symbol;
+          document.getElementById("groww-title").scrollIntoView({ behavior: "smooth", block: "start" });
+          growwForm.requestSubmit();
+        });
+        popularGrid.append(card);
+      });
+    }
+
+    async function loadPopularStocks() {
+      popularRefresh.disabled = true;
+      popularRefresh.textContent = "Refreshing…";
+      popularStatus.textContent = "Fetching popular stock quotes…";
+      popularStatus.classList.remove("error");
+      try {
+        const response = await fetch(`/api/popular-stocks?market=${marketPage}`, {
+          headers: { Accept: "application/json" },
+        });
+        const payload = await response.json();
+        renderPopularStocks(payload);
+        const unavailable = (payload.items || []).filter((item) => item.error);
+        if (!response.ok) {
+          popularStatus.textContent = payload.error || `Quotes unavailable (${response.status}).`;
+          popularStatus.classList.add("error");
+        } else if (unavailable.length) {
+          popularStatus.textContent = `${payload.items.length - unavailable.length} of ${payload.items.length} quotes loaded. ${unavailable[0].error}`;
+          popularStatus.classList.add("error");
+        } else {
+          const fetchedAt = payload.fetched_at
+            ? new Date(payload.fetched_at).toLocaleTimeString()
+            : "time unavailable";
+          popularStatus.textContent = `Updated ${fetchedAt} · Refreshes about every 60 seconds.`;
+        }
+      } catch (error) {
+        popularStatus.textContent = error.message || "Could not load popular stock quotes.";
+        popularStatus.classList.add("error");
+      } finally {
+        popularRefresh.disabled = false;
+        popularRefresh.textContent = "Refresh";
+      }
+    }
+
+    function renderGrowwQuote(payload) {
+      const result = payload.quote;
+      const rows = [];
+      function flatten(value, path = "", depth = 0) {
+        if (value && typeof value === "object" && depth < 4) {
+          Object.entries(value).forEach(([key, child]) => {
+            flatten(child, path ? `${path}.${key}` : key, depth + 1);
+          });
+        } else {
+          rows.push([path || "value", value]);
+        }
+      }
+      flatten(result);
+      const fields = document.getElementById("groww-fields");
+      fields.replaceChildren();
+      rows.forEach(([key, value]) => {
+        const card = document.createElement("div");
+        card.className = "groww-value";
+        const label = document.createElement("span");
+        label.textContent = key;
+        const content = document.createElement("strong");
+        content.textContent = value !== null && typeof value === "object"
+          ? JSON.stringify(value)
+          : String(value ?? "—");
+        card.append(label, content);
+        fields.append(card);
+      });
+      const price = rows.find(([key]) =>
+        ["ltp", "lastprice", "lasttradedprice", "currentprice"].includes(
+          key.split(".").pop().toLowerCase().replace(/[^a-z]/g, "")));
+      document.getElementById("groww-price").textContent = price
+        ? `LTP · ${String(price[1] ?? "—")}`
+        : "Last traded price not identified · see returned fields";
+      document.getElementById("groww-raw").textContent = JSON.stringify(result, null, 2);
+      document.getElementById("groww-result").classList.remove("hidden");
+      const fetchedAt = payload.fetched_at
+        ? new Date(payload.fetched_at).toLocaleString()
+        : "time unavailable";
+      growwStatus.textContent = `Groww ${payload.trading_symbol} · ${payload.exchange}/${payload.segment} · fetched ${fetchedAt} (local time)`;
+      growwStatus.classList.remove("error");
+    }
+
+    growwForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const symbol = growwInput.value.trim().toUpperCase();
+      if (!symbol) return;
+      growwInput.value = symbol;
+      growwButton.disabled = true;
+      growwButton.textContent = "Fetching…";
+      growwStatus.textContent = `Fetching ${symbol} from Groww…`;
+      growwStatus.classList.remove("error");
+      document.getElementById("groww-result").classList.add("hidden");
+      try {
+        const response = await fetch(`/api/groww-quote?trading_symbol=${encodeURIComponent(symbol)}`, {
+          headers: { Accept: "application/json" },
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || `Groww request failed (${response.status}).`);
+        renderGrowwQuote(payload);
+      } catch (error) {
+        growwStatus.textContent = error.message;
+        growwStatus.classList.add("error");
+      } finally {
+        growwButton.disabled = false;
+        growwButton.textContent = "Fetch Groww quote";
+      }
+    });
+
+    function renderOptionChain(payload) {
+      const response = payload.option_chain;
+      const data = response?.payload || response || {};
+      const strikes = data.strikes && typeof data.strikes === "object" ? data.strikes : {};
+      const tbody = document.getElementById("option-chain-rows");
+      tbody.replaceChildren();
+      const entries = Object.entries(strikes).sort(([a], [b]) => Number(a) - Number(b));
+      const displayValue = (value) => value === null || value === undefined ? "—" : String(value);
+      if (!entries.length) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = 13;
+        cell.textContent = "No strikes were returned. See the full response below.";
+        row.append(cell);
+        tbody.append(row);
+      }
+      entries.forEach(([strike, contracts]) => {
+        const row = document.createElement("tr");
+        const values = [strike];
+        ["CE", "PE"].forEach((side) => {
+          const contract = contracts?.[side] || {};
+          values.push(
+            contract.trading_symbol,
+            contract.ltp,
+            contract.open_interest,
+            contract.volume,
+            contract.greeks?.delta,
+            contract.greeks?.iv,
+          );
+        });
+        values.forEach((value) => {
+          const cell = document.createElement("td");
+          cell.textContent = displayValue(value);
+          row.append(cell);
+        });
+        tbody.append(row);
+      });
+      document.getElementById("option-underlying-ltp").textContent =
+        `Underlying LTP · ${displayValue(data.underlying_ltp)}`;
+      document.getElementById("option-chain-meta").textContent =
+        `${payload.underlying} · ${payload.exchange} · expiry ${payload.expiry_date} · ${entries.length} strikes · fetched ${new Date(payload.fetched_at).toLocaleString()}`;
+      document.getElementById("option-chain-raw").textContent = JSON.stringify(response, null, 2);
+      document.getElementById("option-chain-result").classList.remove("hidden");
+      optionChainStatus.textContent = "Groww option chain loaded.";
+      optionChainStatus.classList.remove("error");
+    }
+
+    optionChainForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const underlying = document.getElementById("option-underlying").value.trim().toUpperCase();
+      const exchange = document.getElementById("option-exchange").value;
+      const expiryDate = document.getElementById("option-expiry").value;
+      if (!underlying || !expiryDate) return;
+      document.getElementById("option-underlying").value = underlying;
+      optionChainButton.disabled = true;
+      optionChainButton.textContent = "Fetching…";
+      optionChainStatus.textContent = `Fetching ${underlying} ${exchange} option chain…`;
+      optionChainStatus.classList.remove("error");
+      document.getElementById("option-chain-result").classList.add("hidden");
+      try {
+        const params = new URLSearchParams({ exchange, underlying, expiry_date: expiryDate });
+        const response = await fetch(`/api/groww-option-chain?${params.toString()}`, {
+          headers: { Accept: "application/json" },
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || `Groww request failed (${response.status}).`);
+        renderOptionChain(payload);
+      } catch (error) {
+        optionChainStatus.textContent = error.message;
+        optionChainStatus.classList.add("error");
+      } finally {
+        optionChainButton.disabled = false;
+        optionChainButton.textContent = "Fetch option chain";
+      }
+    });
+
+    function showErrors(errors = {}) {
+      const root = document.getElementById("error-list");
+      root.replaceChildren();
+      Object.entries(errors).forEach(([section, message]) => {
+        const card = document.createElement("div");
+        card.className = "error-card";
+        const label = document.createElement("strong");
+        label.textContent = section[0].toUpperCase() + section.slice(1) + ": ";
+        const missingSecAgent = section === "fundamentals" && /User-Agent|user.agent|email/i.test(message);
+        card.append(label, document.createTextNode(missingSecAgent
+          ? "SEC requires a valid User-Agent with your name and email to load company financials."
+          : safeText(message)));
+        if (missingSecAgent) {
+          card.append(document.createElement("br"));
+          card.append(document.createTextNode("Set SEC_USER_AGENT=\"Your Name you@example.com\" before starting output/server.py, or set sec_user_agent in trader/config.json."));
+        }
+        root.append(card);
+      });
+    }
+
+    function renderChart(bars, plan, currency) {
+      currentBars = bars || [];
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const width = rect.width;
+      const height = rect.height;
+      ctx.clearRect(0, 0, width, height);
+      if (currentBars.length < 2) {
+        ctx.fillStyle = "#667085";
+        ctx.font = "12px system-ui";
+        ctx.fillText("Not enough daily price history to draw a chart.", 20, 32);
+        return;
+      }
+
+      const pad = { top: 15, right: 66, bottom: 30, left: 8 };
+      const plotW = width - pad.left - pad.right;
+      const plotH = height - pad.top - pad.bottom;
+      const low = Math.min(...currentBars.map((bar) => bar.low));
+      const high = Math.max(...currentBars.map((bar) => bar.high));
+      const spread = high - low || Math.max(high * .02, 1);
+      const min = low - spread * .06;
+      const max = high + spread * .06;
+      const y = (price) => pad.top + (max - price) / (max - min) * plotH;
+      const step = plotW / currentBars.length;
+      const bodyW = Math.max(1, Math.min(9, step * .62));
+
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.fillStyle = "#667085";
+      ctx.font = "10px SFMono-Regular, Consolas, monospace";
+      ctx.textAlign = "left";
+      for (let i = 0; i <= 4; i++) {
+        const price = max - (max - min) * i / 4;
+        const py = y(price);
+        ctx.beginPath();
+        ctx.moveTo(pad.left, py);
+        ctx.lineTo(width - pad.right + 4, py);
+        ctx.stroke();
+        ctx.fillText(money(price, currency), width - pad.right + 10, py + 3);
+      }
+
+      currentBars.forEach((bar, i) => {
+        const cx = pad.left + step * (i + .5);
+        const rising = bar.close >= bar.open;
+        const color = rising ? "#16803c" : "#dc2626";
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(cx, y(bar.high));
+        ctx.lineTo(cx, y(bar.low));
+        ctx.stroke();
+        const top = y(Math.max(bar.open, bar.close));
+        const bottom = y(Math.min(bar.open, bar.close));
+        ctx.fillRect(cx - bodyW / 2, top, bodyW, Math.max(1, bottom - top));
+      });
+
+      if (plan) {
+        const marks = [
+          { key: "entry", label: "ENTRY", color: "#2563eb" },
+          { key: "stop", label: "STOP", color: "#dc2626" },
+          { key: "target", label: "TARGET", color: "#a16207" },
+        ];
+        marks.forEach((mark) => {
+          const value = Number(plan[mark.key]);
+          if (!Number.isFinite(value) || value < min || value > max) return;
+          const py = y(value);
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = mark.color;
+          ctx.beginPath();
+          ctx.moveTo(pad.left, py);
+          ctx.lineTo(width - pad.right, py);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = mark.color;
+          ctx.font = "9px SFMono-Regular, Consolas, monospace";
+          ctx.fillText(mark.label, pad.left + 4, py - 4);
+        });
+      }
+
+      ctx.fillStyle = "#667085";
+      ctx.font = "10px SFMono-Regular, Consolas, monospace";
+      ctx.textAlign = "center";
+      [0, Math.floor((currentBars.length - 1) / 2), currentBars.length - 1].forEach((i) => {
+        const date = new Date(currentBars[i].time);
+        const label = date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: activePeriod === "5y" ? "2-digit" : undefined });
+        ctx.fillText(label, pad.left + step * (i + .5), height - 8);
+      });
+    }
+
+    function showTooltip(event) {
+      if (!currentBars.length) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      const padLeft = 8;
+      const padRight = 66;
+      const plotWidth = rect.width - padLeft - padRight;
+      const index = Math.max(0, Math.min(currentBars.length - 1, Math.floor((x - padLeft) / plotWidth * currentBars.length)));
+      const bar = currentBars[index];
+      const tip = document.getElementById("chart-tooltip");
+      const date = new Date(bar.time).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+      tip.textContent = `${date}  O ${money(bar.open)}  H ${money(bar.high)}  L ${money(bar.low)}  C ${money(bar.close)}`;
+      tip.style.display = "block";
+      tip.style.left = `${Math.max(8, Math.min(rect.width - tip.offsetWidth - 8, x + 12))}px`;
+      tip.style.top = "8px";
+    }
+
+    function renderTrade(trade) {
+      const entry = trade?.entry;
+      const plan = trade?.plan;
+      const state = document.getElementById("setup-state");
+      state.className = "setup-state" + (entry?.status === "triggered" ? " triggered" : "");
+      document.getElementById("setup-message").textContent = entry
+        ? `${entry.status.toUpperCase()} · ${entry.reason || ""}${entry.data_note ? " · " + entry.data_note : ""}`
+        : "Setup data is unavailable.";
+      document.getElementById("entry-level").textContent = plan ? money(plan.entry) : "—";
+      document.getElementById("entry-sub").textContent = plan ? `${plan.entry_time} ET · completed 5-minute close` : "Only after a confirmed trigger";
+      document.getElementById("stop-level").textContent = plan ? money(plan.stop) : "—";
+      document.getElementById("stop-sub").textContent = plan ? "Opening-range midpoint" : "No trade plan without a trigger";
+      document.getElementById("target-level").textContent = plan ? money(plan.target) : "—";
+      document.getElementById("target-sub").textContent = plan ? "1R target · flat by 3:55 PM ET" : "No trade plan without a trigger";
+      document.getElementById("risk-level").textContent = plan ? money(plan.risk_per_share) : "—";
+      const sizing = trade?.sizing;
+      document.getElementById("size-result").textContent = sizing
+        ? (sizing.refusal ? "Not sized" : `${sizing.qty} shares · ${money(sizing.cost)}`)
+        : "Waiting for setup";
+      document.getElementById("size-caption").textContent = sizing
+        ? (sizing.refusal || `${money(sizing.max_loss)} max loss at stop · bound by ${sizing.bound_by}`)
+        : "Illustrative only; change the inputs above.";
+      renderChart(currentData.market.bars, plan, currentData.market.currency);
+    }
+
+    function renderQuote(market, clock) {
+      document.getElementById("current-price").textContent = money(market.price, market.currency);
+      const quoteTime = market.quote_time
+        ? new Intl.DateTimeFormat(undefined, { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" }).format(new Date(market.quote_time)) + " ET"
+        : "time unavailable";
+      document.getElementById("quote-meta").textContent = `${market.change_pct == null ? "Change unavailable" : `${market.change_pct > 0 ? "+" : ""}${market.change_pct.toFixed(2)}% vs previous close`} · quote as of ${quoteTime}`;
+      document.getElementById("prev-close").textContent = money(market.previous_close, market.currency);
+      const change = document.getElementById("day-change");
+      change.textContent = market.change_pct == null ? "—" : `${market.change_pct > 0 ? "+" : ""}${market.change_pct.toFixed(2)}%`;
+      change.style.color = market.change_pct == null ? "" : market.change_pct >= 0 ? "var(--green)" : "var(--red)";
+      let marketLabel = "US market status unavailable";
+      if (clock?.open) marketLabel = "US regular session open";
+      else if (clock?.reason === "before the open") marketLabel = "US pre-market";
+      else if (clock?.reason === "after the close") marketLabel = "US after-hours";
+      else if (clock?.reason) marketLabel = `US market closed · ${clock.reason}`;
+      document.getElementById("market-state").textContent = marketLabel;
+    }
+
+    async function refreshQuote() {
+      if (!currentData || searchButton.disabled) return;
+      const symbol = currentData.symbol;
+      try {
+        const response = await fetch(`/api/quote?symbol=${encodeURIComponent(symbol)}`, { headers: { Accept: "application/json" } });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || `Quote refresh failed (${response.status}).`);
+        if (!currentData || currentData.symbol !== symbol) return;
+        const market = currentData.market;
+        const previousPrice = market.price;
+        Object.assign(market, {
+          price: Number(payload.quote.price),
+          previous_close: payload.quote.prev_close,
+          currency: payload.quote.currency || market.currency,
+          quote_time: payload.quote.time,
+        });
+        if (!calculatorBuyEdited) document.getElementById("buy-price-input").value = market.price;
+        if (!calculatorExitEdited) document.getElementById("exit-price-input").value = market.price;
+        market.change_pct = market.previous_close
+          ? Math.round((market.price / Number(market.previous_close) - 1) * 10000) / 100
+          : null;
+        currentData.market_clock = payload.market_clock;
+        renderQuote(market, payload.market_clock);
+        const eps = Number(currentData.fundamentals?.company?.ttm?.eps_diluted);
+        if (Number.isFinite(eps) && eps > 0) {
+          const pe = Math.round(market.price / eps * 100) / 100;
+          currentData.fundamentals.pe_ttm = pe;
+          document.getElementById("pe-ratio").textContent = `${pe.toFixed(1)}×`;
+        }
+        renderCalculator();
+        statusEl.textContent = `Quote refreshed ${new Date().toLocaleTimeString()} · ${symbol}${previousPrice !== market.price ? " · price updated" : ""}`;
+      } catch (error) {
+        statusEl.textContent = `Quote refresh failed: ${error.message}`;
+      }
+    }
+
+    function renderCalculator() {
+      const investment = Number(document.getElementById("investment-input").value);
+      const buy = Number(document.getElementById("buy-price-input").value);
+      const exit = Number(document.getElementById("exit-price-input").value);
+      const fractional = document.getElementById("fractional-input").checked;
+      const sharesOutput = document.getElementById("calc-shares");
+      const investedOutput = document.getElementById("calc-invested");
+      const pnlOutput = document.getElementById("calc-pnl");
+      const returnOutput = document.getElementById("calc-return");
+      const pnlCard = document.getElementById("calc-pnl-card");
+      const returnCard = document.getElementById("calc-return-card");
+      const note = document.getElementById("calc-note");
+      pnlCard.classList.remove("pnl-positive", "pnl-negative");
+      returnCard.classList.remove("pnl-positive", "pnl-negative");
+
+      if (![investment, buy, exit].every((value) => Number.isFinite(value) && value > 0)) {
+        sharesOutput.textContent = "—";
+        investedOutput.textContent = "—";
+        pnlOutput.textContent = "Enter positive values";
+        returnOutput.textContent = "—";
+        note.textContent = "Enter an investment amount, buy price, and exit price to estimate an outcome.";
+        return;
+      }
+
+      const exactShares = investment / buy;
+      const shares = fractional ? exactShares : Math.floor(exactShares);
+      if (shares <= 0) {
+        sharesOutput.textContent = "0";
+        investedOutput.textContent = money(0, currentData?.market?.currency);
+        pnlOutput.textContent = "No whole share";
+        returnOutput.textContent = "—";
+        note.textContent = "At this buy price, the investment is below the cost of one whole share. Enable fractional shares for an estimate; broker support varies.";
+        return;
+      }
+
+      const used = shares * buy;
+      const profitLoss = shares * (exit - buy);
+      const percent = profitLoss / used * 100;
+      const currency = currentData?.market?.currency || "USD";
+      sharesOutput.textContent = new Intl.NumberFormat(undefined, { maximumFractionDigits: fractional ? 6 : 0 }).format(shares);
+      investedOutput.textContent = money(used, currency);
+      pnlOutput.textContent = `${profitLoss > 0 ? "+" : ""}${money(profitLoss, currency)}`;
+      returnOutput.textContent = `${percent > 0 ? "+" : ""}${percent.toFixed(2)}%`;
+      pnlCard.classList.add(profitLoss >= 0 ? "pnl-positive" : "pnl-negative");
+      returnCard.classList.add(profitLoss >= 0 ? "pnl-positive" : "pnl-negative");
+      const unused = Math.max(0, investment - used);
+      note.textContent = `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 6 }).format(shares)} share(s) at ${money(buy, currency)}; estimated exit at ${money(exit, currency)}. ${unused > 0.005 ? money(unused, currency) + " remains uninvested." : ""} Before fees, taxes, and slippage.`;
+    }
+
+    function renderNews(news) {
+      const list = document.getElementById("news-list");
+      list.replaceChildren();
+      const items = news?.items || [];
+      if (!items.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty-note";
+        empty.textContent = news?.notes?.length ? news.notes.join(" ") : "No recent headlines were returned for this ticker.";
+        list.append(empty);
+        return;
+      }
+      items.forEach((item) => {
+        const article = document.createElement("article");
+        article.className = "news-item";
+        const title = document.createElement(item.link ? "a" : "div");
+        title.className = "news-title";
+        title.textContent = item.title || "Untitled item";
+        if (item.link) {
+          title.href = item.link;
+          title.target = "_blank";
+          title.rel = "noopener noreferrer";
+        }
+        const meta = document.createElement("div");
+        meta.className = "news-meta";
+        const when = item.time ? new Date(item.time).toLocaleString() : "Time unavailable";
+        meta.textContent = `${item.source || "News"} · ${when}`;
+        article.append(title, meta);
+        (item.tags || []).forEach((tag) => {
+          const chip = document.createElement("span");
+          chip.className = "tag";
+          chip.textContent = tag;
+          article.append(chip);
+        });
+        list.append(article);
+      });
+      if (news?.notes?.length) {
+        const note = document.createElement("div");
+        note.className = "empty-note";
+        note.textContent = news.notes.join(" ");
+        list.append(note);
+      }
+    }
+
+    function renderFundamentals(fundamentals, currency) {
+      const company = fundamentals?.company;
+      const ttm = company?.ttm || {};
+      document.getElementById("ttm-revenue").textContent = compactMoney(ttm.revenue);
+      document.getElementById("ttm-eps").textContent = ttm.eps_diluted == null ? "—" : money(ttm.eps_diluted, currency);
+      document.getElementById("pe-ratio").textContent = fundamentals?.pe_ttm == null ? "N/A" : `${fundamentals.pe_ttm.toFixed(1)}×`;
+      const tbody = document.getElementById("quarter-rows");
+      tbody.replaceChildren();
+      if (!company?.rows?.length) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = 6;
+        cell.className = "empty-note";
+        cell.textContent = "No SEC fundamentals available. Configure SEC_USER_AGENT and try again.";
+        row.append(cell);
+        tbody.append(row);
+        document.getElementById("fundamental-note").textContent = "The analyst needs a valid SEC User-Agent with your name and email. The P/E shown is a calculation from SEC TTM diluted EPS, not a quoted ratio.";
+        return;
+      }
+      company.rows.forEach((quarter) => {
+        const row = document.createElement("tr");
+        const values = [
+          quarter.fiscal || quarter.end || "—",
+          compactMoney(quarter.revenue),
+          quarter.revenue_yoy == null ? "—" : `${quarter.revenue_yoy > 0 ? "+" : ""}${quarter.revenue_yoy.toFixed(1)}%`,
+          compactMoney(quarter.net_income),
+          quarter.eps_diluted == null ? "—" : money(quarter.eps_diluted, currency),
+          quarter.net_margin == null ? "—" : `${quarter.net_margin.toFixed(1)}%`,
+        ];
+        values.forEach((value) => {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          row.append(cell);
+        });
+        tbody.append(row);
+      });
+      document.getElementById("fundamental-note").textContent = `${company.entity || "Company"} · SEC CIK ${company.cik || "unavailable"}. P/E = current market price / SEC-reported TTM diluted EPS. Fundamentals are reported at filing cadence and may be stale.`;
+    }
+
+    function renderDashboard(data) {
+      currentData = data;
+      showErrors(data.errors);
+      const market = data.market;
+      if (!market) {
+        document.getElementById("dashboard").classList.add("hidden");
+        document.getElementById("empty-state").classList.remove("hidden");
+        document.getElementById("empty-state").innerHTML = `<div><div class="empty-icon">!</div><strong>Could not load market data</strong>${safeText(data.errors?.market || "Try another ticker or retry later.")}</div>`;
+        return;
+      }
+      document.getElementById("empty-state").classList.add("hidden");
+      document.getElementById("dashboard").classList.remove("hidden");
+      document.getElementById("company-symbol").textContent = `${market.exchange || "US market"} · ${market.symbol}`;
+      document.getElementById("company-name").textContent = market.name;
+      document.getElementById("current-price").textContent = money(market.price, market.currency);
+      renderQuote(market, data.market_clock);
+      const bars = market.bars || [];
+      const lows = bars.map((bar) => bar.low);
+      const highs = bars.map((bar) => bar.high);
+      document.getElementById("week-range").textContent = bars.length ? `${money(Math.min(...lows), market.currency)} – ${money(Math.max(...highs), market.currency)}` : "—";
+      const lastDate = bars.length ? new Date(bars[bars.length - 1].time) : null;
+      document.getElementById("bar-time").textContent = lastDate ? lastDate.toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "—";
+      document.getElementById("exchange-name").textContent = `${bars.length} daily bars · latest close`;
+      const trade = data.trade || {};
+      if (calculatorSymbol !== market.symbol) {
+        document.getElementById("buy-price-input").value = market.price;
+        document.getElementById("exit-price-input").value = market.price;
+        calculatorSymbol = market.symbol;
+        calculatorBuyEdited = false;
+        calculatorExitEdited = false;
+      }
+      renderTrade(trade);
+      renderCalculator();
+      renderNews(data.news);
+      renderFundamentals(data.fundamentals, market.currency);
+      document.getElementById("source-sec").textContent = data.fundamentals?.company
+        ? "Fundamentals loaded"
+        : data.errors?.fundamentals && /User-Agent|user.agent|email/i.test(data.errors.fundamentals)
+          ? "SEC_USER_AGENT required"
+          : "No SEC company facts";
+    }
+
+    async function search(symbol = input.value) {
+      const ticker = symbol.trim().toUpperCase();
+      if (!ticker) return;
+      input.value = ticker;
+      searchButton.disabled = true;
+      searchButton.textContent = "Loading…";
+      statusEl.textContent = `Loading ${ticker} from public market and filing data…`;
+      document.getElementById("error-list").replaceChildren();
+      document.getElementById("empty-state").classList.remove("hidden");
+      document.getElementById("empty-state").innerHTML = `<div><div class="empty-icon">↻</div><strong>Loading ${ticker}…</strong>Fetching price history, setup status, news and reported fundamentals.</div>`;
+      document.getElementById("dashboard").classList.add("hidden");
+      const params = new URLSearchParams({
+        symbol: ticker,
+        period: activePeriod,
+        budget: budgetInput.value,
+        max_loss: riskInput.value,
+      });
+      try {
+        const response = await fetch(`/api/analyze?${params.toString()}`, { headers: { Accept: "application/json" } });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || `Request failed (${response.status}).`);
+        renderDashboard(payload);
+        statusEl.textContent = `Updated ${new Date(payload.as_of).toLocaleTimeString()} · ${ticker}`;
+      } catch (error) {
+        showErrors({});
+        document.getElementById("empty-state").innerHTML = `<div><div class="empty-icon">!</div><strong>Dashboard request failed</strong>${safeText(error.message)}<br><br>Check that output/server.py is running and that this ticker is supported by Yahoo Finance.</div>`;
+        document.getElementById("dashboard").classList.add("hidden");
+        statusEl.textContent = "Could not load dashboard.";
+      } finally {
+        searchButton.disabled = false;
+        searchButton.textContent = "Search stock";
+      }
+    }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      search();
+    });
+    document.querySelectorAll("[data-period]").forEach((button) => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll("[data-period]").forEach((item) => item.classList.remove("active"));
+        button.classList.add("active");
+        activePeriod = button.dataset.period;
+        if (currentData) search(currentData.symbol);
+      });
+    });
+    [budgetInput, riskInput].forEach((field) => {
+      field.addEventListener("change", () => {
+        if (currentData) search(currentData.symbol);
+      });
+    });
+    ["investment-input", "buy-price-input", "exit-price-input", "fractional-input"].forEach((id) => {
+      const field = document.getElementById(id);
+      field.addEventListener("input", () => {
+        if (id === "buy-price-input") calculatorBuyEdited = true;
+        if (id === "exit-price-input") calculatorExitEdited = true;
+        renderCalculator();
+      });
+      field.addEventListener("change", renderCalculator);
+    });
+    canvas.addEventListener("mousemove", showTooltip);
+    canvas.addEventListener("mouseleave", () => { document.getElementById("chart-tooltip").style.display = "none"; });
+    window.addEventListener("resize", () => {
+      if (currentData?.market) renderChart(currentData.market.bars, currentData.trade?.plan, currentData.market.currency);
+    });
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") input.blur();
+    });
+    popularRefresh.addEventListener("click", loadPopularStocks);
+    setInterval(refreshQuote, 60_000);
+    setInterval(loadPopularStocks, 60_000);
+    loadPopularStocks();
+  </script>
+</body>
+</html>
