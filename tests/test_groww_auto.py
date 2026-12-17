@@ -23,7 +23,8 @@ class Auto(unittest.TestCase):
         shutil.rmtree(self.tmp)
 
     def day(self, **over):
-        cfg = dict(A.DEFAULTS, **over)
+        cfg = dict(A.DEFAULTS, max_loss_per_trade=1000, max_daily_loss=2000)
+        cfg.update(over)
         state = {"days": {}}
         return A.Day(cfg, state, G.Offline(DIR), A.PaperBroker(state), datetime.date(2026, 12, 17))
 

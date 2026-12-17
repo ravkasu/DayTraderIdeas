@@ -110,7 +110,7 @@ Each 5-minute bar it scans (F&O stocks by default) for an opening-range
 breakout that fired on the bar that just closed, buys at market (MIS),
 then puts an OCO on it at Groww (target LIMIT, stop SL_M), and sells
 anything still held at the flat-by time. Limits in `trader/groww-auto.json`:
-`max_loss_per_trade` (1000), `max_daily_loss` (2000), `max_trades_per_day`
+`max_loss_per_trade` (500), `max_daily_loss` (1000), `target_r` (2.5), `max_trades_per_day`
 (2), `capital` (100000), `no_entries_after` (13:30), `flat_by` (15:10).
 
 It is **paper by default**: fills are simulated. Real orders go to Groww
