@@ -56,6 +56,14 @@ class Groww(unittest.TestCase):
         self.assertFalse(r["intraday"])
         self.assertEqual(r["daily"][0]["setups"], ["breakout_20d"])
 
+    def test_fno_universe_is_stock_futures_without_indices(self):
+        with open(os.path.join(DIR, "instrument.csv"), encoding="utf-8") as fh:
+            self.assertEqual(g.fno_stocks(fh.read()), {"DEMO": 250, "FLAT": 500})
+        code, out = run("setups", "--offline", DIR, "--universe", "fno", "--instruments",
+                        os.path.join(DIR, "instrument.csv"), "--now", "2026-12-17 09:47", "--json")
+        r = json.loads(out)
+        self.assertEqual((r["universe"], r["scanned"], r["orb"][0]["fno_lot"]), ("fno", 2, 250))
+
     def test_no_keys_is_a_plain_error(self):
         with self.assertRaises(g.GrowwError):
             g.access_token({})

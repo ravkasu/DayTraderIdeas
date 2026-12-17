@@ -4,6 +4,7 @@ market data. Standard library only. It reads candles. It never places an order.
 
     python3 groww.py auth                                  # check your keys, get today's access token
     python3 groww.py setups                                # NIFTY 50: daily setups + opening-range breakouts
+    python3 groww.py setups --universe fno                 # every NSE stock with futures (~200)
     python3 groww.py setups --symbols RELIANCE,TCS,INFY    # or --watchlist FILE (one symbol a line)
     python3 groww.py setups --capital 100000 --max-loss 1000 --write
     python3 groww.py setups --now "2026-12-17 10:15"       # replay a time (India time, IST)
@@ -39,6 +40,8 @@ Exit code 0 when it found a setup, 1 when it did not or could not run.
 
 import argparse
 import base64
+import csv
+import io
 import datetime
 import hashlib
 import hmac
@@ -62,6 +65,7 @@ BAR_MIN = 5
 DAILY_DAYS = 175          # Groww allows 180 days of 1-day candles a request
 MIN_DAILY_BARS = 30
 UA = "day-trader-skill/2.0 trader-groww"
+INSTRUMENTS_URL = "https://growwapi-assets.groww.in/instruments/instrument.csv"
 
 # NIFTY 50 constituents (check NSE for the current list; pass --symbols or --watchlist to change it)
 NIFTY50 = ["ADANIENT", "ADANIPORTS", "APOLLOHOSP", "ASIANPAINT", "AXISBANK", "BAJAJ-AUTO",
@@ -335,7 +339,8 @@ def rs(x):
 
 
 def render(r):
-    out = ["Groww setups, NSE, %s IST. A setup is a chart that matched a rule, not advice." % r["now_ist"]]
+    out = ["Groww setups, NSE, %s IST, %s symbols (%s). A setup is a chart that matched a rule, not advice."
+           % (r["now_ist"], r.get("scanned", "?"), r.get("universe", "symbols"))]
     if not r["intraday"]:
         out.append("No opening-range scan: the %d-minute range (from 9:15 AM) and one bar after it are not done "
                    "yet, or it is not a weekday." % r["or_minutes"])
@@ -346,8 +351,9 @@ def render(r):
             if "error" in p:
                 out.append("  %s: %s" % (h["symbol"], p["error"]))
                 continue
-            out.append("  %-11s triggered %s at %s (range %s to %s)%s" % (
+            out.append("  %-11s triggered %s at %s (range %s to %s)%s%s" % (
                 h["symbol"], h["at"], rs(p["entry"]), rs(h["or_low"]), rs(h["or_high"]),
+                ", F&O lot %d" % h["fno_lot"] if h.get("fno_lot") else "",
                 "  [after your no-new-entries time]" if h["late"] else ""))
             out.append("      stop %s (%s), target %s (%sR), %d shares = %s; loss at stop %s, gain at target %s; "
                        "flat by %s" % (rs(p["stop"]), p["stop_rule"], rs(p["target"]), p["target_r"], p["qty"],
@@ -372,13 +378,51 @@ def render(r):
     return "\n".join(out)
 
 
+def fno_stocks(text):
+    """Groww's instrument.csv -> {SYMBOL: lot_size} for every NSE stock with futures (indices left out)."""
+    rows = list(csv.DictReader(io.StringIO(text)))
+    indices = {r["trading_symbol"] for r in rows if r.get("instrument_type") == "IDX"}
+    indices |= {"NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "NIFTYNXT50", "SENSEX", "BANKEX"}
+    out = {}
+    for r in rows:
+        if r.get("exchange") != "NSE" or r.get("segment") != "FNO" or r.get("instrument_type") != "FUT":
+            continue
+        u = (r.get("underlying_symbol") or "").strip().upper()
+        if not u or u in indices:
+            continue
+        try:
+            lot = int(float(r.get("lot_size") or 0))
+        except ValueError:
+            lot = 0
+        out.setdefault(u, lot)
+    return out
+
+
+def load_instruments(path=None):
+    if path:
+        with open(path, encoding="utf-8") as fh:
+            return fh.read()
+    req = urllib.request.Request(INSTRUMENTS_URL, headers={"User-Agent": UA})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return r.read().decode("utf-8", errors="replace")
+    except urllib.error.URLError as e:
+        raise GrowwError("Could not download Groww's instrument list: %s" % getattr(e, "reason", e))
+
+
 def read_symbols(a):
+    """-> (symbols, {symbol: F&O lot size})"""
     if a.symbols:
-        return [s.strip().upper() for s in a.symbols.split(",") if s.strip()]
+        return [s.strip().upper() for s in a.symbols.split(",") if s.strip()], {}
     if a.watchlist:
         with open(a.watchlist, encoding="utf-8") as fh:
-            return [ln.strip().upper() for ln in fh if ln.strip() and not ln.startswith("#")]
-    return list(NIFTY50)
+            return [ln.strip().upper() for ln in fh if ln.strip() and not ln.startswith("#")], {}
+    if a.universe == "fno":
+        lots = fno_stocks(load_instruments(a.instruments))
+        if not lots:
+            raise GrowwError("the instrument list has no NSE stock futures")
+        return sorted(lots), lots
+    return list(NIFTY50), {}
 
 
 def main(argv=None):
@@ -388,6 +432,9 @@ def main(argv=None):
     s = sub.add_parser("setups", help="daily setups and opening-range breakouts")
     s.add_argument("--symbols")
     s.add_argument("--watchlist")
+    s.add_argument("--universe", choices=["nifty50", "fno"], default="nifty50",
+                   help="fno = every NSE stock that has futures (from Groww's instrument list)")
+    s.add_argument("--instruments", help="a saved instrument.csv instead of downloading it")
     s.add_argument("--or-minutes", type=int, default=15)
     s.add_argument("--stop", choices=["or-mid", "or-low"], default="or-mid")
     s.add_argument("--target-r", type=float, default=1.0)
@@ -413,7 +460,13 @@ def main(argv=None):
         if a.or_minutes < BAR_MIN or a.or_minutes % BAR_MIN:
             raise GrowwError("--or-minutes wants a multiple of 5")
         src = Offline(a.offline) if a.offline else Live(access_token()[0], a.pause)
-        r = run_setups(src, read_symbols(a), now_ist(a.now), a, _scanner())
+        symbols, lots = read_symbols(a)
+        r = run_setups(src, symbols, now_ist(a.now), a, _scanner())
+        r["universe"] = "symbols" if (a.symbols or a.watchlist) else a.universe
+        r["scanned"] = len(symbols)
+        for row in r["orb"] + r["waiting"] + r["daily"]:
+            if row["symbol"] in lots:
+                row["fno_lot"] = lots[row["symbol"]]
     except GrowwError as e:
         print("trader-groww: %s" % e, file=sys.stderr)
         return 1

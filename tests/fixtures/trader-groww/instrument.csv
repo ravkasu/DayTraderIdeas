@@ -1,0 +1,8 @@
+exchange,exchange_token,trading_symbol,groww_symbol,name,instrument_type,segment,series,isin,underlying_symbol,underlying_exchange_token,expiry_date,strike_price,lot_size,tick_size,freeze_quantity,is_reserved,buy_allowed,sell_allowed
+NSE,1,DEMO,NSE-DEMO,Demo Ltd,EQ,CASH,EQ,INE000000001,,,,,1,0.05,,0,1,1
+NSE,2,DEMO26DECFUT,NSE-DEMO-30Dec26-FUT,DEMO,FUT,FNO,,,DEMO,1,2026-12-30,,250,0.05,,0,1,1
+NSE,3,DEMO27JANFUT,NSE-DEMO-27Jan27-FUT,DEMO,FUT,FNO,,,DEMO,1,2027-01-27,,250,0.05,,0,1,1
+NSE,4,FLAT26DECFUT,NSE-FLAT-30Dec26-FUT,FLAT,FUT,FNO,,,FLAT,4,2026-12-30,,500,0.05,,0,1,1
+NSE,5,NIFTY,NSE-NIFTY,Nifty 50,IDX,CASH,,,,,,,1,0.05,,0,1,1
+NSE,6,NIFTY26DECFUT,NSE-NIFTY-30Dec26-FUT,NIFTY,FUT,FNO,,,NIFTY,5,2026-12-30,,75,0.05,,0,1,1
+NSE,7,DEMO26DEC100CE,NSE-DEMO-30Dec26-100-CE,DEMO,CE,FNO,,,DEMO,1,2026-12-30,100,250,0.05,,0,1,1

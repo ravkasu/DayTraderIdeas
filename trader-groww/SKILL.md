@@ -28,6 +28,7 @@ Not financial advice.
 ```bash
 python3 "${CLAUDE_SKILL_DIR}/groww.py" auth                                # are the keys good?
 python3 "${CLAUDE_SKILL_DIR}/groww.py" setups                              # NIFTY 50, now
+python3 "${CLAUDE_SKILL_DIR}/groww.py" setups --universe fno                 # every NSE stock with futures (~200)
 python3 "${CLAUDE_SKILL_DIR}/groww.py" setups --symbols RELIANCE,TCS,INFY
 python3 "${CLAUDE_SKILL_DIR}/groww.py" setups --capital 50000 --max-loss 500 --stop or-low --target-r 2
 python3 "${CLAUDE_SKILL_DIR}/groww.py" setups --watchlist my-list.txt --write   # -> trader/groww-setups.json
@@ -36,7 +37,7 @@ python3 "${CLAUDE_SKILL_DIR}/groww.py" setups --now "2026-12-17 10:15"     # rep
 
 Other flags: `--or-minutes N` (15), `--flat-by 15:10` (before Groww's
 intraday auto square-off), `--no-entries-after 13:30` (later triggers are
-flagged), `--json`, `--pause 0.1` (seconds between requests), `--offline DIR`
+flagged), `--instruments FILE` (a saved Groww instrument.csv for `--universe fno`), `--json`, `--pause 0.1` (seconds between requests), `--offline DIR`
 (saved Groww responses named `<SYMBOL>-5minute.json` and `<SYMBOL>-1day.json`).
 
 ## Setup: the user's Groww keys
