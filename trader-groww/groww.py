@@ -275,7 +275,11 @@ def parse_candles(doc):
         if not row or row[4] is None:
             continue
         t = candle_time(row[0])
-        out[t] = {"t": t, "o": float(row[1]), "h": float(row[2]), "l": float(row[3]), "c": float(row[4]),
+        c = float(row[4])
+
+        def num(x):
+            return c if x is None else float(x)
+        out[t] = {"t": t, "o": num(row[1]), "h": max(num(row[2]), c), "l": min(num(row[3]), c), "c": c,
                   "v": int(row[5] or 0) if len(row) > 5 else 0}
     return [out[k] for k in sorted(out)]
 
