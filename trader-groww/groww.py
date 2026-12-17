@@ -262,7 +262,8 @@ def orb(bars, n_range):
         return None
     rng = bars[:n_range]
     oh, ol = max(b["h"] for b in rng), min(b["l"] for b in rng)
-    res = {"or_high": oh, "or_low": ol, "last": bars[-1]["c"], "bars": len(bars), "triggered": False}
+    res = {"or_high": oh, "or_low": ol, "last": bars[-1]["c"], "bars": len(bars), "triggered": False,
+           "last_start": bars[-1]["t"].strftime("%H:%M")}
     for b in bars[n_range:]:
         if b["c"] > oh:
             res.update(triggered=True, entry=b["c"],
@@ -286,7 +287,7 @@ def plan(o, stop_rule, target_r, capital, max_loss):
             "gain_at_target": round(qty * risk * target_r, 2)}
 
 
-def run_setups(src, symbols, now, a, scan):
+def run_setups(src, symbols, now, a, scan, daily=True):
     day = now.date()
     n_range = a.or_minutes // BAR_MIN
     range_done = datetime.datetime.combine(day, OPEN) + datetime.timedelta(minutes=a.or_minutes + BAR_MIN)
@@ -296,7 +297,7 @@ def run_setups(src, symbols, now, a, scan):
     open_dt = datetime.datetime.combine(day, OPEN)
     for sym in symbols:
         try:
-            d = src.candles(sym, start_d, now, "1day")
+            d = src.candles(sym, start_d, now, "1day") if daily else []
         except GrowwError as e:
             failed[sym] = str(e)
             continue
@@ -323,6 +324,7 @@ def run_setups(src, symbols, now, a, scan):
         if o["triggered"]:
             row.update(at=o["at"], plan=plan(o, a.stop, a.target_r, a.capital, a.max_loss))
             row["late"] = parse_hhmm(o["bar_start"]) >= a.no_entries_after
+            row["fresh"] = o["bar_start"] == o["last_start"]  # fired on the bar that just closed
             orb_hits.append(row)
         else:
             row["pct_to_trigger"] = round((o["or_high"] / o["last"] - 1) * 100, 2)

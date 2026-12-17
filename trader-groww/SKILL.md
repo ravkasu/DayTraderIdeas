@@ -94,11 +94,28 @@ setups. Say plainly that a setup is a matched rule, not a recommendation,
 and suggest /trader-timemachine-style caution: check the odds before
 risking money.
 
-## Orders
+## Orders: groww.py never orders; autotrade.py can
 
-This skill never orders. Nothing goes to Groww unless the user types an
-explicit yes for one exact order, in the chat, after seeing it. Placing
-Groww orders is not wired into this pack; if the user wants to act, they
-place the order themselves in the Groww app, with the stop.
+`groww.py` only reads. `autotrade.py` is the user's own opt-in auto-trader:
+
+```bash
+python3 "${CLAUDE_SKILL_DIR}/autotrade.py" init      # trader/groww-auto.json: PAPER mode and limits
+python3 "${CLAUDE_SKILL_DIR}/autotrade.py" run       # trades today until 3:10 PM, then stops
+python3 "${CLAUDE_SKILL_DIR}/autotrade.py" status    # today's trades and P&L
+touch trader/STOP                                    # kill switch: no new trades, sells what it holds
+```
+
+Each 5-minute bar it scans (F&O stocks by default) for an opening-range
+breakout that fired on the bar that just closed, buys at market (MIS),
+then puts an OCO on it at Groww (target LIMIT, stop SL_M), and sells
+anything still held at the flat-by time. Limits in `trader/groww-auto.json`:
+`max_loss_per_trade` (1000), `max_daily_loss` (2000), `max_trades_per_day`
+(2), `capital` (100000), `no_entries_after` (13:30), `flat_by` (15:10).
+
+It is **paper by default**: fills are simulated. Real orders go to Groww
+only when the user sets `"live": true` in that file themselves. Claude never
+flips that switch. A stop is not a guarantee: gaps and slippage can make a
+loss bigger than planned. The log is `trader/state/groww-auto.log`; every
+real order also shows in the Groww app under Orders and Positions.
 
 Not financial advice.
