@@ -56,7 +56,7 @@ DEFAULTS = {
     "target_r": 1.5,
     "no_entries_after": "13:30",
     "flat_by": "15:10",
-    "pause": 0.15,
+    "pause": 0.2,
 }
 
 

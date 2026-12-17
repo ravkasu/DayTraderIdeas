@@ -163,7 +163,18 @@ def approval_checksum(secret, timestamp):
     return hashlib.sha256((secret + str(timestamp)).encode()).hexdigest()
 
 
-def _request(method, url, headers, body=None, timeout=20):
+def _request(method, url, headers, body=None, timeout=20, retries=4):
+    """One Groww call; on HTTP 429 waits (2, 4, 8, 16 s) and tries again."""
+    for i in range(retries + 1):
+        try:
+            return _request_once(method, url, headers, body, timeout)
+        except GrowwError as e:
+            if e.status != 429 or i == retries:
+                raise
+            time.sleep(2 ** (i + 1))
+
+
+def _request_once(method, url, headers, body=None, timeout=20):
     data = json.dumps(body).encode() if body is not None else None
     hdr = dict(SDK_HEADERS, **headers)
     hdr["x-request-id"] = str(uuid.uuid4())
@@ -491,7 +502,7 @@ def main(argv=None):
     s.add_argument("--no-entries-after", type=parse_hhmm, default=datetime.time(13, 30))
     s.add_argument("--now")
     s.add_argument("--offline")
-    s.add_argument("--pause", type=float, default=0.1)
+    s.add_argument("--pause", type=float, default=0.2)
     s.add_argument("--json", action="store_true")
     s.add_argument("--write", action="store_true", help="save trader/groww-setups.json")
     a = ap.parse_args(argv)
