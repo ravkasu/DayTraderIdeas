@@ -8,7 +8,8 @@ description: >-
   candles from 9:15 AM IST. For every breakout it writes the plan: entry,
   stop at the range midpoint or low, target in R, and a share count sized
   to your rupee max loss and capital. NIFTY 50 by default. Keys stay in
-  environment variables. It reads candles only and never places an order.
+  environment variables. groww.py only reads; autotrade.py is an opt-in
+  auto-trader, paper unless the user turns live on.
   Use when the user says "Groww", "grow", "NSE", "Nifty", "Indian stocks",
   "trade setups on Groww", "connect my Groww", or wants setups in rupees.
 argument-hint: "[--symbols RELIANCE,TCS] [--capital 100000] [--max-loss 1000]"
@@ -19,7 +20,7 @@ argument-hint: "[--symbols RELIANCE,TCS] [--capital 100000] [--max-loss 1000]"
 The Groww bridge does for NSE stocks what trader-scanner, trader-entry,
 trader-exit and trader-budget do for US stocks, in one pass, on data from
 the user's own Groww account. It uses India time (IST, no daylight saving)
-and the NSE cash session, 9:15 AM to 3:30 PM. It never places an order.
+and the NSE cash session, 9:15 AM to 3:30 PM. `groww.py` never places an order.
 Day trading loses most people money. A clean setup does not change that.
 Not financial advice.
 
@@ -113,8 +114,9 @@ anything still held at the flat-by time. Limits in `trader/groww-auto.json`:
 (2), `capital` (100000), `no_entries_after` (13:30), `flat_by` (15:10).
 
 It is **paper by default**: fills are simulated. Real orders go to Groww
-only when the user sets `"live": true` in that file themselves. Claude never
-flips that switch. A stop is not a guarantee: gaps and slippage can make a
+only when the user sets `"live": true` in that file themselves: that is
+their yes for automatic orders within the limits. Claude never flips that
+switch. A stop is not a guarantee: gaps and slippage can make a
 loss bigger than planned. The log is `trader/state/groww-auto.log`; every
 real order also shows in the Groww app under Orders and Positions.
 
