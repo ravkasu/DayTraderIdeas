@@ -72,6 +72,7 @@ or in the `SEC_USER_AGENT` environment variable.
 | `/trader-alerts` | Price Alerts | Rings when a price, a stop or the opening bell hits. |
 | `/trader-analyst` | Earnings Analyst | Reads earnings reports and sums up what changed. |
 | `/trader-pelosi` | Pelosi Tracker | Reads Congress's stock-trade disclosures the minute they are filed. |
+| `/trader-groww` | Groww Setups (India) | NSE setups from your Groww account: daily rules plus opening-range breakouts from 9:15 IST, each with a stop, target and rupee size. Reads only. |
 
 ## How to use it
 
@@ -141,6 +142,7 @@ python3 trader-alerts/alerts.py add --from-plan                        # stop, t
 python3 trader-alerts/alerts.py check                                  # rings what hit, once
 python3 trader-analyst/facts.py TSLA                                   # quarters, growth, EPS
 python3 trader-pelosi/ptr.py index --member pelosi                     # her PTRs this year
+python3 trader-groww/groww.py setups                                   # NSE setups from Groww (keys in env vars)
 ```
 
 ```bash
