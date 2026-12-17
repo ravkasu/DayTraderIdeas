@@ -79,7 +79,13 @@ NIFTY50 = ["ADANIENT", "ADANIPORTS", "APOLLOHOSP", "ASIANPAINT", "AXISBANK", "BA
 
 
 class GrowwError(Exception):
-    pass
+    def __init__(self, msg, status=None):
+        Exception.__init__(self, msg)
+        self.status = status
+
+
+SDK_HEADERS = {"x-client-id": "growwapi", "x-client-platform": "growwapi-python-client",
+               "x-client-platform-version": "1.5.0", "x-api-version": "1.0"}
 
 
 def _scanner():
@@ -159,7 +165,10 @@ def approval_checksum(secret, timestamp):
 
 def _request(method, url, headers, body=None, timeout=20):
     data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(url, data=data, method=method, headers=dict(headers, **{"User-Agent": UA}))
+    hdr = dict(SDK_HEADERS, **headers)
+    hdr["x-request-id"] = str(uuid.uuid4())
+    hdr["User-Agent"] = UA
+    req = urllib.request.Request(url, data=data, method=method, headers=hdr)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read().decode())
@@ -167,10 +176,10 @@ def _request(method, url, headers, body=None, timeout=20):
         detail = e.read().decode(errors="replace")[:300]
         if e.code in (401, 403):
             raise GrowwError("Groww refused the request (HTTP %d): check the key, that today's token is fresh "
-                             "and that your Trading API subscription is active. %s" % (e.code, detail))
+                             "and that your Trading API subscription is active. %s" % (e.code, detail), e.code)
         if e.code == 429:
-            raise GrowwError("Groww rate limit hit (HTTP 429). Slow down with --pause.")
-        raise GrowwError("Groww HTTP %d: %s" % (e.code, detail))
+            raise GrowwError("Groww rate limit hit (HTTP 429). Slow down with --pause.", 429)
+        raise GrowwError("Groww HTTP %d: %s" % (e.code, detail), e.code)
     except urllib.error.URLError as e:
         raise GrowwError("Could not reach api.groww.in: %s" % e.reason)
 
@@ -215,14 +224,31 @@ class Live(object):
         self.hdr = {"Authorization": "Bearer " + token, "Accept": "application/json", "X-API-VERSION": "1.0"}
         self.pause = pause
 
+    legacy = False  # True once /historical/candles is refused and /historical/candle/range works
+
     def candles(self, sym, start, end, interval):
-        q = urllib.parse.urlencode({"exchange": "NSE", "segment": "CASH", "groww_symbol": "NSE-" + sym,
-                                    "start_time": start.strftime("%Y-%m-%d %H:%M:%S"),
-                                    "end_time": end.strftime("%Y-%m-%d %H:%M:%S"),
-                                    "candle_interval": interval})
-        doc = _request("GET", API + "/v1/historical/candles?" + q, self.hdr)
+        t0, t1 = start.strftime("%Y-%m-%d %H:%M:%S"), end.strftime("%Y-%m-%d %H:%M:%S")
+        if not self.legacy:
+            q = urllib.parse.urlencode({"exchange": "NSE", "segment": "CASH", "groww_symbol": "NSE-" + sym,
+                                        "start_time": t0, "end_time": t1, "candle_interval": interval})
+            try:
+                doc = _request("GET", API + "/v1/historical/candles?" + q, self.hdr)
+                time.sleep(self.pause)
+                return parse_candles(doc)
+            except GrowwError as e:
+                if e.status != 403:
+                    raise
+                self.legacy = True  # the backtesting endpoint is not in this plan: use the older one
+        minutes = {"1minute": 1, "5minute": 5, "15minute": 15, "1hour": 60, "1day": 1440}[interval]
+        q = urllib.parse.urlencode({"exchange": "NSE", "segment": "CASH", "trading_symbol": sym,
+                                    "start_time": t0, "end_time": t1, "interval_in_minutes": minutes})
+        doc = _request("GET", API + "/v1/historical/candle/range?" + q, self.hdr)
         time.sleep(self.pause)
         return parse_candles(doc)
+
+    def ltp(self, sym):
+        q = urllib.parse.urlencode({"segment": "CASH", "exchange_symbols": "NSE_" + sym})
+        return _request("GET", API + "/v1/live-data/ltp?" + q, self.hdr)
 
 
 class Offline(object):
@@ -469,11 +495,17 @@ def main(argv=None):
         if a.cmd == "auth":
             tok, how = access_token()
             print("Access token OK (%s)." % how)
+            live = Live(tok)
             try:
-                Live(tok).candles("RELIANCE", now_ist() - datetime.timedelta(days=7), now_ist(), "1day")
+                live.ltp("RELIANCE")
+                print("Live prices: OK")
             except GrowwError as e:
-                raise GrowwError("Token works but market data failed: %s" % e)
-            print("Groww keys work. Market data reachable.")
+                print("Live prices: FAILED (%s)" % e)
+            try:
+                live.candles("RELIANCE", now_ist() - datetime.timedelta(days=10), now_ist(), "1day")
+            except GrowwError as e:
+                raise GrowwError("Token works but candle data failed: %s" % e)
+            print("Candles: OK%s. Groww keys work." % (" (older endpoint)" if live.legacy else ""))
             return 0
         if a.cmd != "setups":
             ap.print_help()
