@@ -134,7 +134,17 @@ def parse_hhmm(text):
 
 def totp(secret_b32, at=None, step=30, digits=6):
     """RFC 6238 TOTP (SHA-1), the code an authenticator app shows."""
-    key = base64.b32decode(secret_b32.replace(" ", "").upper() + "=" * (-len(secret_b32.replace(" ", "")) % 8))
+    raw = secret_b32.strip().strip('"').strip("'")
+    if raw.lower().startswith("otpauth://"):  # a pasted QR-code link: take its secret=
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(raw).query)
+        raw = (q.get("secret") or [""])[0]
+    raw = raw.replace(" ", "").replace("-", "").upper().rstrip("=")
+    try:
+        key = base64.b32decode(raw + "=" * (-len(raw) % 8))
+    except (ValueError, TypeError):
+        raise GrowwError("GROWW_TOTP_SECRET is not a TOTP secret (it should be letters A-Z and digits 2-7, "
+                         "about 32 characters, from Groww Cloud's API Keys page, the TOTP 'secret'). "
+                         "Check you did not swap it with the TOTP token, which goes in GROWW_API_KEY.")
     counter = int((at if at is not None else time.time()) // step)
     mac = hmac.new(key, struct.pack(">Q", counter), hashlib.sha1).digest()
     off = mac[-1] & 0x0F
