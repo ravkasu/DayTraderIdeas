@@ -55,6 +55,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 API = "https://api.groww.in"
@@ -94,7 +95,7 @@ def _scanner():
 
 def now_ist(text=None):
     if not text:
-        return (datetime.datetime.utcnow() + IST).replace(microsecond=0)
+        return (datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) + IST).replace(microsecond=0)
     t = text.strip().replace("Z", "+00:00")
     try:
         dt = datetime.datetime.fromisoformat(t)
@@ -190,18 +191,22 @@ def access_token(env=None):
     if not key:
         raise GrowwError("No Groww keys. Set GROWW_ACCESS_TOKEN, or GROWW_API_KEY with GROWW_TOTP_SECRET "
                          "(or GROWW_API_SECRET) in your environment. Make them on Groww Cloud's API Keys page.")
-    hdr = {"Authorization": "Bearer " + key, "Content-Type": "application/json", "Accept": "application/json"}
+    hdr = {"Authorization": "Bearer " + key, "Content-Type": "application/json", "Accept": "application/json",
+           "X-API-VERSION": "1.0", "x-request-id": str(uuid.uuid4())}
     if env.get("GROWW_TOTP_SECRET"):
         body = {"key_type": "totp", "totp": totp(env["GROWW_TOTP_SECRET"].strip())}
         how = "TOTP"
     elif env.get("GROWW_API_SECRET"):
         ts = int(time.time())
         body = {"key_type": "approval", "checksum": approval_checksum(env["GROWW_API_SECRET"].strip(), ts),
-                "timestamp": str(ts)}
+                "timestamp": ts}
         how = "API key + secret (approve it in Groww today first)"
     else:
         raise GrowwError("GROWW_API_KEY is set but neither GROWW_TOTP_SECRET nor GROWW_API_SECRET is.")
-    doc = _request("POST", API + "/v1/token/api/access", hdr, body)
+    try:
+        doc = _request("POST", API + "/v1/token/api/access", hdr, body)
+    except GrowwError as e:
+        raise GrowwError("Getting today's access token failed (%s). %s" % (how, e))
     return _token_from(doc), how
 
 
@@ -463,8 +468,12 @@ def main(argv=None):
     try:
         if a.cmd == "auth":
             tok, how = access_token()
-            Live(tok).candles("RELIANCE", now_ist() - datetime.timedelta(days=7), now_ist(), "1day")
-            print("Groww keys work (%s). Market data reachable." % how)
+            print("Access token OK (%s)." % how)
+            try:
+                Live(tok).candles("RELIANCE", now_ist() - datetime.timedelta(days=7), now_ist(), "1day")
+            except GrowwError as e:
+                raise GrowwError("Token works but market data failed: %s" % e)
+            print("Groww keys work. Market data reachable.")
             return 0
         if a.cmd != "setups":
             ap.print_help()
