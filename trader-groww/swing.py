@@ -68,6 +68,12 @@ class LiveSwing(A.LiveBroker):
         p = self._post("/v1/order/create", body)
         return p.get("groww_order_id"), p.get("order_status")
 
+    def cash(self):
+        """Rupees available for delivery buys (cnc_balance_available)."""
+        p = self._get("/v1/margins/detail/user")
+        v = (p.get("equity_margin_details") or {}).get("cnc_balance_available")
+        return float(v) if v is not None else None
+
     def held(self, sym):
         """Shares of sym held now: delivery holdings plus today's CNC position."""
         qty = 0
@@ -113,6 +119,9 @@ class PaperSwing(object):
         return b.get("qty", 0)
 
     def ltp(self, sym):
+        return None
+
+    def cash(self):
         return None
 
     def fill_price(self, sym):
@@ -196,7 +205,19 @@ def run_once(cfg, state, src, broker, syms, now):
     if room <= 0:
         log("holding %d stocks, the max_open cap: no new buys" % len(hold), now)
         return []
-    picks = pick(src, syms, now, cfg, set(hold))
+    budget = cfg["capital_per_stock"]
+    try:
+        cash = broker.cash()
+    except G.GrowwError as e:
+        cash = None
+        log("could not read your balance (%s); using Rs %s" % (e, budget), now)
+    if cash is not None and cash < budget:
+        log("balance Rs %.2f is under Rs %s: using the balance (less 2%% for charges)" % (cash, budget), now)
+        budget = cash * 0.98
+    if budget < 1000:
+        log("not enough balance to buy (Rs %.2f)" % budget, now)
+        return []
+    picks = pick(src, syms, now, dict(cfg, capital_per_stock=budget), set(hold))
     bought = []
     for p in picks[:room]:
         sym, qty = p["symbol"], p["qty"]
