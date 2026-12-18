@@ -71,6 +71,12 @@ class Auto(unittest.TestCase):
         self.assertEqual(t["status"], "closed")
         self.assertAlmostEqual(t["pnl"], 285.0)
 
+    def test_runaway_price_is_skipped(self):
+        d = self.day(target_r=1.0)
+        d.broker.ltp = lambda sym: 100.0  # under the 100.5 stop
+        A.cycle(d, ["DEMO"], datetime.datetime(2026, 12, 17, 9, 40, 20))
+        self.assertEqual(d.d["trades"], [])
+
     def test_paper_is_the_default(self):
         self.assertIs(A.DEFAULTS["live"], False)
 

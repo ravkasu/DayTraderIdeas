@@ -131,6 +131,11 @@ class LiveBroker(object):
             pnl += float(r.get("realised_pnl") or 0)
         return qty, (float(avg) if avg else None), pnl
 
+    def ltp(self, sym):
+        p = self._get("/v1/live-data/ltp?segment=CASH&exchange_symbols=NSE_%s" % G.urllib.parse.quote(sym))
+        v = p.get("NSE_" + sym) if isinstance(p, dict) else None
+        return float(v) if v is not None else None
+
     def oco(self, sym, qty, target, stop):
         p = self._post("/v1/order-advance/create", {
             "reference_id": ref_id(), "smart_order_type": "OCO", "segment": "CASH", "trading_symbol": sym,
@@ -163,6 +168,9 @@ class PaperBroker(object):
             pos["pnl"] += (last - pos["avg"]) * qty
             pos["qty"] -= qty
         return "paper-" + ref_id(), "EXECUTED"
+
+    def ltp(self, sym):
+        return None  # paper fills at the plan price
 
     def position(self, sym):
         pos = self.book.get(sym) or {"qty": 0, "avg": None, "pnl": 0.0}
@@ -201,6 +209,7 @@ class Day(object):
         self.cfg, self.src, self.broker, self.today = cfg, src, broker, today
         day = state.get("days", {}).setdefault(today.isoformat(), {"trades": [], "realised": 0.0})
         self.state, self.d = state, day
+        self.skipped = set()
 
     # limits ------------------------------------------------------------
     def open_trades(self):
@@ -236,14 +245,35 @@ class Day(object):
         traded = {t["symbol"] for t in self.d["trades"] if t["status"] != "failed"}
         for h in r["orb"]:
             p = h["plan"]
-            if not h.get("fresh") or h.get("late") or "error" in p or p["qty"] < 1 or h["symbol"] in traded:
+            if (not h.get("fresh") or h.get("late") or "error" in p or p["qty"] < 1 or h["symbol"] in traded
+                    or h["symbol"] in self.skipped):
                 continue
             return h
         return None
 
+    def price_ok(self, p, sym, now):
+        """Skip a signal the price has already left: at or under the stop, or more than
+        a quarter of the risk above the planned entry (chasing makes the loss bigger)."""
+        try:
+            px = self.broker.ltp(sym)
+        except G.GrowwError as e:
+            log("%s: no live price (%s); skipped" % (sym, e), now)
+            return False
+        if px is None:
+            return True
+        risk = p["entry"] - p["stop"]
+        if px <= p["stop"] or px > p["entry"] + 0.25 * risk:
+            log("%s: price %.2f has left the plan (entry %.2f, stop %.2f); skipped" % (sym, px, p["entry"],
+                                                                                   p["stop"]), now)
+            return False
+        return True
+
     def enter(self, h, now):
         p = h["plan"]
         sym, qty = h["symbol"], p["qty"]
+        if not self.price_ok(p, sym, now):
+            self.skipped.add(sym)
+            return
         t = {"symbol": sym, "qty": qty, "entry_plan": p["entry"], "stop": p["stop"], "target": p["target"],
              "loss_at_stop": p["loss_at_stop"], "status": "entering", "opened": now.strftime("%H:%M:%S"),
              "live": self.broker.live}
@@ -382,9 +412,12 @@ def cycle(day, syms, now):
         log("no new entry: %s" % why, now)
         return r
     h = day.pick(r)
-    if h:
+    while h:
         day.enter(h, now)
-    else:
+        if h["symbol"] not in day.skipped:
+            break
+        h = day.pick(r)  # that one had run away: try the next fresh breakout
+    if not h:
         log("no fresh breakout this bar (%d triggered today, %d scanned)" % (len(r["orb"]), len(syms)), now)
     return r
 
