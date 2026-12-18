@@ -38,6 +38,7 @@ import uuid
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import groww as G  # noqa: E402
+import charges as C  # noqa: E402
 
 CONFIG = os.path.join("trader", "groww-auto.json")
 STATE = os.path.join("trader", "state", "groww-auto.json")
@@ -338,7 +339,10 @@ class Day(object):
             if qty <= 0 and t["status"] == "open":
                 t["status"], t["pnl"], t["closed"] = "closed", round(pnl, 2), now.strftime("%H:%M:%S")
                 self.d["realised"] = round(sum(x.get("pnl", 0) for x in self.d["trades"]), 2)
-                log("%s closed, P&L Rs %.2f; today Rs %.2f" % (t["symbol"], pnl, self.d["realised"]), now)
+                buy = t.get("fill") or t["entry_plan"]
+                c = C.charges("intraday", t["qty"], buy, buy + pnl / float(t["qty"]))
+                t["charges"], t["net"] = c["total"], c["net"]
+                log("%s closed: %s; today gross Rs %.2f" % (t["symbol"], C.line(c), self.d["realised"]), now)
         save_json(STATE, self.state)
 
     def flatten(self, now, why, last=None):
@@ -467,7 +471,9 @@ def cmd_status(state):
         print("%s %s %d @ %s stop %.2f target %.2f  %s  P&L %s" % (
             "LIVE " if t.get("live") else "PAPER", t["symbol"], t["qty"], t.get("fill") or t["entry_plan"],
             t["stop"], t["target"], t["status"], t.get("pnl", "-")))
-    print("Realised today: Rs %.2f" % d["realised"])
+    net = sum(t.get("net", 0) for t in d["trades"])
+    chg = sum(t.get("charges", 0) for t in d["trades"])
+    print("Today: gross Rs %.2f - charges Rs %.2f = net Rs %.2f" % (d["realised"], chg, net))
     return 0
 
 

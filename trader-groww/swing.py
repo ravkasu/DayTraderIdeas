@@ -34,6 +34,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import groww as G  # noqa: E402
 import autotrade as A  # noqa: E402
+import charges as C  # noqa: E402
 
 CONFIG = os.path.join("trader", "groww-swing.json")
 STATE = os.path.join("trader", "state", "groww-swing.json")
@@ -168,10 +169,12 @@ def run_once(cfg, state, src, broker, syms, now):
             pass
         qty = broker.held(sym, day_high) if isinstance(broker, PaperSwing) else broker.held(sym)
         if qty <= 0 and h.get("sell_placed"):
-            pnl = round((h["target"] - h["avg"]) * h["qty"], 2)
-            state.setdefault("closed", []).append(dict(h, symbol=sym, sold=now.strftime("%Y-%m-%d"), pnl=pnl))
+            c = C.charges("delivery", h["qty"], h["avg"], h["target"])
+            pnl = c["gross"]
+            state.setdefault("closed", []).append(dict(h, symbol=sym, sold=now.strftime("%Y-%m-%d"), pnl=pnl,
+                                                       charges=c["total"], net=c["net"]))
             del hold[sym]
-            log("%s SOLD at target %.2f: profit about Rs %.2f" % (sym, h["target"], pnl), now)
+            log("%s SOLD at target %.2f: %s" % (sym, h["target"], C.line(c)), now)
             continue
         if last is not None and h["avg"] and (last / h["avg"] - 1) * 100 <= -cfg["alert_drop_pct"]:
             log("ALERT %s is down %.1f%% (bought %.2f, now %.2f, %d shares = Rs %.0f). No stop is set: "
@@ -209,6 +212,8 @@ def run_once(cfg, state, src, broker, syms, now):
             continue
         avg = broker.fill_price(sym) or p["price"]
         target = round(avg + cfg["target_profit"] / float(qty) + 0.05, 1)
+        while C.charges("delivery", qty, avg, target)["net"] < cfg["target_profit"]:
+            target = round(target + 0.1, 1)  # the target is NET of Groww charges
         hold[sym] = {"qty": qty, "avg": avg, "target": target, "bought": now.strftime("%Y-%m-%d"),
                      "live": broker.live}
         bought.append(sym)
@@ -236,7 +241,9 @@ def cmd_status(state):
             (h["target"] - h["avg"]) * h["qty"], h["bought"]))
     closed = state.get("closed", [])
     if closed:
-        print("Closed: %d trades, profit about Rs %.0f" % (len(closed), sum(c["pnl"] for c in closed)))
+        print("Closed: %d trades, gross Rs %.2f - charges Rs %.2f = net Rs %.2f" % (
+            len(closed), sum(c["pnl"] for c in closed), sum(c.get("charges", 0) for c in closed),
+            sum(c.get("net", c["pnl"]) for c in closed)))
     return 0
 
 
