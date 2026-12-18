@@ -212,7 +212,7 @@ class Day(object):
             return "kill switch (trader/STOP) is on"
         if now.time() >= G.parse_hhmm(c["no_entries_after"]):
             return "past no_entries_after %s" % c["no_entries_after"]
-        if len(self.d["trades"]) >= c["max_trades_per_day"]:
+        if len([t for t in self.d["trades"] if t["status"] != "failed"]) >= c["max_trades_per_day"]:
             return "max_trades_per_day (%d) reached" % c["max_trades_per_day"]
         if -self.d["realised"] >= c["max_daily_loss"]:
             return "max_daily_loss reached (%.2f)" % self.d["realised"]
@@ -233,7 +233,7 @@ class Day(object):
                                     flat_by=G.parse_hhmm(c["flat_by"]))
 
     def pick(self, r):
-        traded = {t["symbol"] for t in self.d["trades"]}
+        traded = {t["symbol"] for t in self.d["trades"] if t["status"] != "failed"}
         for h in r["orb"]:
             p = h["plan"]
             if not h.get("fresh") or h.get("late") or "error" in p or p["qty"] < 1 or h["symbol"] in traded:
