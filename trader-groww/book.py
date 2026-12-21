@@ -37,7 +37,7 @@ def f(x):
 
 
 def main():
-    hdr = {"Authorization": "Bearer " + G.access_token(), "Accept": "application/json", "X-API-VERSION": "1.0"}
+    hdr = {"Authorization": "Bearer " + G.access_token()[0], "Accept": "application/json", "X-API-VERSION": "1.0"}
     for seg in ("CASH", "FNO", "COMMODITY"):
         print("\n=== %s ===" % {"CASH": "Stocks", "FNO": "F&O", "COMMODITY": "Commodities"}[seg])
         pos = rows(get(hdr, "/v1/positions/user?segment=%s" % seg), "positions")
