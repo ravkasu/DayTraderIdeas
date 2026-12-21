@@ -82,8 +82,14 @@ def main(argv=None):
             body = {"trading_symbol": a.symbol, "quantity": qty, "validity": "DAY", "exchange": ex,
                     "segment": a.segment, "product": product, "order_type": "MARKET",
                     "transaction_type": "SELL", "order_reference_id": "grd" + uuid.uuid4().hex[:15]}
-            d = G._request("POST", G.API + "/v1/order/create", hdr, body)
+            try:
+                d = G._request("POST", G.API + "/v1/order/create", hdr, body)
+            except G.GrowwError as e:
+                d = {"status": "FAILED", "error": str(e)}
             print("Groww:", d, flush=True)
+            if d.get("status") not in (None, "SUCCESS"):
+                print("\a!!! SELL FAILED - EXIT IT YOURSELF IN GROWW NOW !!!", flush=True)
+                return 1
             return 0
         time.sleep(a.every)
 
