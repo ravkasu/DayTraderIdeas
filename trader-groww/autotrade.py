@@ -30,6 +30,7 @@ guarantee. Day trading loses most people money. Not financial advice.
 import argparse
 import datetime
 import json
+import math
 import os
 import sys
 import time
@@ -58,6 +59,7 @@ DEFAULTS = {
     "no_entries_after": "13:30",
     "flat_by": "15:10",
     "pause": 0.2,
+    "whole_rupee_prices": True,
 }
 
 
@@ -283,8 +285,33 @@ class Day(object):
             return False
         return True
 
+    def whole_rupees(self, h, now):
+        """Stop and target in whole rupees (the person's rule): stop rounded UP, target DOWN, so the
+        risk never grows; qty is resized to the new risk. Skips the trade if rounding leaves the
+        stop too close (under half the planned distance) or the target under half the planned gain."""
+        p = dict(h["plan"])
+        tick = self.ticks.get(h["symbol"])
+        stop = G.to_tick(math.ceil(p["stop"] - 1e-9), tick, up=True)
+        target = G.to_tick(math.floor(p["target"] + 1e-9), tick, up=False)
+        risk = p["entry"] - stop
+        if risk < 0.5 * p["risk_per_share"] or target - p["entry"] < 0.5 * (p["target"] - p["entry"]):
+            log("%s: whole-rupee stop %.0f / target %.0f do not fit the plan (entry %.2f); skipped" % (
+                h["symbol"], stop, target, p["entry"]), now)
+            return None
+        qty = min(int(self.cfg["max_loss_per_trade"] // risk), int(self.cfg["capital"] // p["entry"]))
+        if qty < 1:
+            return None
+        p.update(stop=stop, target=target, risk_per_share=round(risk, 2), qty=qty,
+                 loss_at_stop=round(qty * risk, 2))
+        return p
+
     def enter(self, h, now):
         p = h["plan"]
+        if self.cfg.get("whole_rupee_prices"):
+            p = self.whole_rupees(h, now)
+            if p is None:
+                self.skipped.add(h["symbol"])
+                return
         sym, qty = h["symbol"], p["qty"]
         if not self.price_ok(p, sym, now):
             self.skipped.add(sym)

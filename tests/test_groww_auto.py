@@ -25,7 +25,7 @@ class InTmp(unittest.TestCase):
 
 class Auto(InTmp):
     def day(self, **over):
-        cfg = dict(A.DEFAULTS, max_loss_per_trade=1000, max_daily_loss=2000)
+        cfg = dict(A.DEFAULTS, max_loss_per_trade=1000, max_daily_loss=2000, whole_rupee_prices=False)
         cfg.update(over)
         state = {"days": {}}
         return A.Day(cfg, state, G.Offline(DIR), A.PaperBroker(state), datetime.date(2026, 12, 17))
@@ -85,6 +85,17 @@ class Auto(InTmp):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WholeRupees(InTmp):
+    day = Auto.day
+
+    def test_stop_and_target_are_whole_rupees_and_risk_does_not_grow(self):
+        d = self.day(target_r=1.0, whole_rupee_prices=True)
+        A.cycle(d, ["DEMO", "FLAT"], datetime.datetime(2026, 12, 17, 9, 40, 20))
+        t = d.d["trades"][0]
+        self.assertEqual((t["stop"], t["target"]), (101, 107))
+        self.assertLessEqual(t["loss_at_stop"], 1000)
 
 
 class Ticks(unittest.TestCase):
