@@ -232,9 +232,9 @@ def run_once(cfg, state, src, broker, syms, now):
             log("BUY %s failed: %s" % (sym, e), now)
             continue
         avg = broker.fill_price(sym) or p["price"]
-        target = round(avg + cfg["target_profit"] / float(qty) + 0.05, 1)
+        target = G.to_tick(avg + cfg["target_profit"] / float(qty), up=True)
         while C.charges("delivery", qty, avg, target)["net"] < cfg["target_profit"]:
-            target = round(target + 0.1, 1)  # the target is NET of Groww charges
+            target = G.to_tick(target + G.band_tick(target), up=True)  # NET of charges, on a valid tick
         hold[sym] = {"qty": qty, "avg": avg, "target": target, "bought": now.strftime("%Y-%m-%d"),
                      "live": broker.live}
         bought.append(sym)

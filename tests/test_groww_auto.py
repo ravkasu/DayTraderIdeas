@@ -12,7 +12,7 @@ G = A.G
 DIR = os.path.join(FIX, "trader-groww")
 
 
-class Auto(unittest.TestCase):
+class InTmp(unittest.TestCase):
     def setUp(self):
         self.old = os.getcwd()
         self.tmp = tempfile.mkdtemp()
@@ -22,6 +22,8 @@ class Auto(unittest.TestCase):
         os.chdir(self.old)
         shutil.rmtree(self.tmp)
 
+
+class Auto(InTmp):
     def day(self, **over):
         cfg = dict(A.DEFAULTS, max_loss_per_trade=1000, max_daily_loss=2000)
         cfg.update(over)
@@ -83,3 +85,37 @@ class Auto(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Ticks(unittest.TestCase):
+    def test_band_ticks(self):
+        self.assertEqual(G.band_tick(200), 0.01)
+        self.assertEqual(G.band_tick(800), 0.05)
+        self.assertEqual(G.band_tick(1073.7), 0.10)
+        self.assertEqual(G.band_tick(6000), 0.50)
+
+    def test_bajfinance_stop_is_on_a_valid_tick(self):
+        # 2026-12-23: NSE rejected a stop at 1061.05 ("multiples of the tick size")
+        self.assertEqual(G.to_tick(1061.05, 0.05, up=True), 1061.10)
+        self.assertEqual(G.to_tick(1101.21, 0.05), 1101.20)
+        self.assertEqual(G.to_tick(212.347, 0.01), 212.34)
+        self.assertEqual(G.to_tick(6012.3, None, up=True), 6012.5)
+
+    def test_cash_ticks_from_instruments(self):
+        with open(os.path.join(DIR, "instrument.csv"), encoding="utf-8") as fh:
+            self.assertEqual(G.cash_ticks(fh.read()).get("DEMO"), 0.05)
+
+
+class RejectedStop(InTmp):
+    def test_a_rejected_stop_is_closed_at_market(self):
+        state = {"days": {}}
+        broker = A.PaperBroker(state)
+        broker.market("DEMO", "BUY", 10, last=100.0)
+        broker.rejected_sell = lambda sym: "Choose price in multiples of the tick size"
+        day = A.Day(dict(A.DEFAULTS), state, G.Offline(DIR), broker, datetime.date(2026, 12, 17))
+        t = {"symbol": "DEMO", "qty": 10, "status": "open", "oco": "paper-oco-DEMO"}
+        broker.book["DEMO"]["avg"] = 100.0
+        orig = broker.market
+        broker.market = lambda sym, side, qty, last=None: orig(sym, side, qty, last=99.0)
+        day.check_protection(t, datetime.datetime(2026, 12, 17, 11, 0))
+        self.assertEqual(broker.position("DEMO")[0], 0)

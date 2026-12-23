@@ -456,6 +456,43 @@ def fno_stocks(text):
     return out
 
 
+# NSE equity tick sizes by price band (NSE circular, 2025). An order price that is not a
+# multiple of the tick is rejected by the exchange ("Choose price in multiples of the tick size").
+TICK_BANDS = ((250, 0.01), (1000, 0.05), (5000, 0.10), (10000, 0.50), (20000, 1.00))
+
+
+def band_tick(price):
+    for upper, tick in TICK_BANDS:
+        if price < upper:
+            return tick
+    return 5.00
+
+
+def cash_ticks(text):
+    """Groww's instrument.csv -> {SYMBOL: tick_size} for NSE cash stocks."""
+    out = {}
+    for r in csv.DictReader(io.StringIO(text)):
+        if r.get("exchange") != "NSE" or r.get("segment") != "CASH":
+            continue
+        try:
+            t = float(r.get("tick_size") or 0)
+        except ValueError:
+            continue
+        if t > 0:
+            out[(r.get("trading_symbol") or "").upper()] = t
+    return out
+
+
+def to_tick(price, tick=None, up=False):
+    """Round a price to a valid tick: down by default, up when up=True. Uses the larger of the
+    instrument's own tick and the NSE price-band tick (every band tick is a multiple of the ones
+    below it, so the larger one is always valid)."""
+    t = max(tick or 0, band_tick(price))
+    n = price / t
+    n = math.ceil(n - 1e-9) if up else math.floor(n + 1e-9)
+    return round(n * t, 2)
+
+
 def load_instruments(path=None):
     if path:
         with open(path, encoding="utf-8") as fh:

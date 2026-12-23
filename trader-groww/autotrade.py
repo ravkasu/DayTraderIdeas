@@ -153,6 +153,16 @@ class LiveBroker(object):
             return str(e)
         return None
 
+    def rejected_sell(self, sym):
+        """-> the reason if any of today's SELL orders for sym was rejected (e.g. an OCO leg), else None."""
+        p = self._get("/v1/order/list?segment=CASH&page=0&page_size=100")
+        rows = p.get("order_list", p) if isinstance(p, dict) else p
+        for o in rows or []:
+            if (o.get("trading_symbol") == sym and o.get("transaction_type") == "SELL"
+                    and str(o.get("order_status", "")).upper() in ("REJECTED", "FAILED")):
+                return o.get("remark") or o.get("order_status")
+        return None
+
 
 class PaperBroker(object):
     """Simulated fills at the last close; the OCO is checked against each new 5-minute bar."""
@@ -180,6 +190,9 @@ class PaperBroker(object):
     def oco(self, sym, qty, target, stop):
         self.book[sym]["oco"] = {"target": target, "stop": stop}
         return "paper-oco-" + sym
+
+    def rejected_sell(self, sym):
+        return None
 
     def cancel_oco(self, oco_id):
         for pos in self.book.values():
@@ -211,6 +224,7 @@ class Day(object):
         day = state.get("days", {}).setdefault(today.isoformat(), {"trades": [], "realised": 0.0})
         self.state, self.d = state, day
         self.skipped = set()
+        self.ticks = {}
 
     # limits ------------------------------------------------------------
     def open_trades(self):
@@ -311,6 +325,9 @@ class Day(object):
             t["status"] = "open"
             save_json(STATE, self.state)
             return
+        tick = self.ticks.get(t["symbol"])
+        t["stop"] = G.to_tick(t["stop"], tick, up=True)      # up: never risk more than planned
+        t["target"] = G.to_tick(t["target"], tick, up=False)
         try:
             t["oco"] = self.broker.oco(t["symbol"], qty, t["target"], t["stop"])
             t["status"] = "open"
@@ -320,7 +337,32 @@ class Day(object):
             log("OCO failed (%s): selling %s at market to stay protected" % (e, t["symbol"]), now)
             self.broker.market(t["symbol"], "SELL", qty, last=avg)
             t["status"] = "open"
+            save_json(STATE, self.state)
+            return
         save_json(STATE, self.state)
+        if self.broker.live:
+            time.sleep(3)
+        self.check_protection(t, now)
+
+    def check_protection(self, t, now):
+        """The exchange can reject an OCO leg after Groww accepts the OCO. Never sit unprotected:
+        if a SELL for this stock was rejected, cancel the OCO and sell at market."""
+        try:
+            why = self.broker.rejected_sell(t["symbol"])
+        except G.GrowwError as e:
+            log("%s: could not check the stop order (%s)" % (t["symbol"], e), now)
+            return
+        if not why:
+            return
+        log("STOP/TARGET REJECTED for %s (%s): selling at market to stay protected" % (t["symbol"], why), now)
+        if t.get("oco"):
+            self.broker.cancel_oco(t["oco"])
+        qty, _, _ = self.broker.position(t["symbol"])
+        if qty > 0:
+            try:
+                self.broker.market(t["symbol"], "SELL", qty)
+            except G.GrowwError as e:
+                log("SELL FAILED for %s: %s. Close it in the Groww app NOW." % (t["symbol"], e), now)
 
     # watch & flatten -----------------------------------------------------
     def watch(self, now, bars=None):
@@ -336,6 +378,9 @@ class Day(object):
                 self.protect(t, now, tries=1)
                 continue
             qty, avg, pnl = self.broker.position(t["symbol"])
+            if qty > 0 and t["status"] == "open" and t.get("oco"):
+                self.check_protection(t, now)
+                qty, avg, pnl = self.broker.position(t["symbol"])
             if qty <= 0 and t["status"] == "open":
                 t["status"], t["pnl"], t["closed"] = "closed", round(pnl, 2), now.strftime("%H:%M:%S")
                 self.d["realised"] = round(sum(x.get("pnl", 0) for x in self.d["trades"]), 2)
@@ -434,6 +479,11 @@ def cmd_run(cfg, a):
         log("PAPER MODE: no real orders. Set \"live\": true in %s to trade for real." % CONFIG)
     state, src, broker = build(cfg, a.offline)
     syms, _ = symbols(cfg, a.instruments)
+    try:
+        ticks = G.cash_ticks(G.load_instruments(a.instruments))
+    except G.GrowwError as e:
+        log("tick sizes unavailable (%s); using NSE price bands" % e)
+        ticks = {}
     log("%d symbols (%s)" % (len(syms), cfg["universe"] if not cfg.get("symbols") else "symbols"))
     while True:
         now = G.now_ist()
@@ -441,6 +491,7 @@ def cmd_run(cfg, a):
             log("weekend: no session")
             return 0
         day = Day(cfg, state, src, broker, now.date())
+        day.ticks = ticks
         first = datetime.datetime.combine(now.date(), G.OPEN) + datetime.timedelta(
             minutes=cfg["or_minutes"] + G.BAR_MIN, seconds=20)
         end = datetime.datetime.combine(now.date(), G.parse_hhmm(cfg["flat_by"])) + datetime.timedelta(minutes=5)
