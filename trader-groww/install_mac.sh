@@ -20,7 +20,7 @@ cat > "$PLIST" <<EOF
   <key>Label</key><string>com.daytrader.groww</string>
   <key>ProgramArguments</key><array>
     <string>/bin/zsh</string><string>-ic</string>
-    <string>cd "$REPO" &amp;&amp; git pull -q; caffeinate -dis python3 trader-groww/autotrade.py run; python3 trader-groww/autotrade.py status</string>
+    <string>cd "$REPO" &amp;&amp; (git pull -q || { echo "git pull failed: not trading on old code"; exit 1; }) &amp;&amp; caffeinate -dis python3 trader-groww/autotrade.py run; python3 trader-groww/autotrade.py status</string>
   </array>
   <key>StartCalendarInterval</key><array>$DAYS</array>
   <key>StandardOutPath</key><string>$REPO/trader/state/daily-run.log</string>
